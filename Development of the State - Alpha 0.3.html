@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Development of the State — Alpha 0.3</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background: #1e293b;
+            font-family: 'Inter', sans-serif;
+            user-select: none; -webkit-user-select: none; touch-action: none;
+        }
+        .font-title { font-family: 'Cinzel', serif; }
+        #game-canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+        #game-canvas:active { cursor: grabbing; }
+
+        .rok-glass {
+            background: rgba(15, 23, 42, 0.82);
+            border: 1px solid rgba(251, 191, 36, 0.45);
+            backdrop-filter: blur(8px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.42);
+        }
+        .rok-pill {
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(4px);
+        }
+        .rok-btn-gold {
+            background: linear-gradient(180deg, #facc15 0%, #d97706 100%);
+            border: 1.5px solid #fef08a;
+            color: #111827;
+            box-shadow: 0 4px 14px rgba(234, 179, 8, 0.4);
+            transition: transform 0.1s ease, filter 0.15s ease;
+        }
+        .rok-btn-gold:hover { filter: brightness(1.08); }
+        .rok-btn-gold:active { transform: scale(0.95); }
+        .rok-circle-btn {
+            background: radial-gradient(circle at 30% 30%, #38bdf8, #0369a1);
+            border: 2px solid #bae6fd;
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.45);
+            transition: transform 0.1s ease;
+        }
+        .rok-circle-btn:active { transform: scale(0.92); }
+        .rok-circle-amber {
+            background: radial-gradient(circle at 30% 30%, #fbbf24, #b45309);
+            border: 2px solid #fde68a;
+            box-shadow: 0 4px 12px rgba(217, 119, 6, 0.45);
+        }
+        .floating-label {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            z-index: 15;
+            white-space: nowrap;
+        }
+        .res-bubble {
+            pointer-events: auto;
+            cursor: pointer;
+            transition: transform 0.12s ease;
+        }
+        .res-bubble:hover { transform: scale(1.12); }
+        .res-bubble:active { transform: scale(0.92); }
+        .float-pop {
+            position: fixed;
+            pointer-events: none;
+            z-index: 60;
+            font-weight: 800;
+            font-size: 14px;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+            animation: floatUp 1.1s ease-out forwards;
+        }
+        @keyframes floatUp {
+            0% { transform: translate(-50%, 0); opacity: 1; }
+            100% { transform: translate(-50%, -44px); opacity: 0; }
+        }
+        #orientation-overlay { display: none; }
+        @media screen and (orientation: portrait) and (max-width: 820px) {
+            #orientation-overlay.enabled { display: flex; }
+        }
+    </style>
+</head>
+<body>
+    <div id="webgl-error" class="hidden fixed inset-0 z-[200] bg-slate-950 flex-col items-center justify-center p-6 text-center text-white">
+        <div class="text-5xl mb-3">⚠️</div>
+        <h2 class="text-2xl font-bold text-amber-400 mb-2">WebGL недоступен</h2>
+        <p class="text-sm text-slate-300 max-w-md">Пожалуйста, включите аппаратное ускорение в браузере для запуска 3D-стратегии.</p>
+    </div>
+
+    <div id="orientation-overlay" class="enabled fixed inset-0 z-[150] bg-slate-950/95 backdrop-blur-md flex-col items-center justify-center p-6 text-center">
+        <div class="text-6xl mb-4 animate-bounce">📱🔄</div>
+        <h2 class="font-title text-2xl font-bold text-amber-300 mb-2">Поверните экран горизонтально</h2>
+        <p class="text-sm text-slate-300 max-w-xs mb-5">Изометрический город и открытая карта лучше всего выглядят в альбомном режиме.</p>
+        <button id="btn-dismiss-orientation" class="rok-pill px-5 py-2.5 rounded-xl text-sm font-bold text-white cursor-pointer">
+            Продолжить вертикально
+        </button>
+    </div>
+
+    <canvas id="game-canvas"></canvas>
+    <div id="labels-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-1.5 pointer-events-none"></div>
+
+    <!-- Баннер режима строительства -->
+    <div id="build-mode-banner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-40 rok-glass rounded-full px-4 py-1.5 flex items-center gap-3 text-xs font-bold text-amber-200">
+        <span id="build-mode-text">Выберите свободное место внутри стен</span>
+        <button id="btn-cancel-build" class="px-2.5 py-0.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white cursor-pointer">Отмена</button>
+    </div>
+
+    <!-- СТАРТОВЫЙ ЭКРАН -->
+    <div id="splash-screen" class="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="rok-glass rounded-2xl max-w-md w-full p-6 sm:p-8 text-center">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full border-2 border-amber-400 bg-amber-500/20 mb-3 text-3xl shadow-lg">🏰</div>
+            <h1 class="font-title text-3xl font-extrabold text-amber-300 tracking-wide mb-1">Development of the State</h1>
+            <p class="text-xs uppercase tracking-widest text-amber-200/80 mb-4">Alpha 0.3 — Открытый мир 3D</p>
+            <p class="text-sm text-slate-200 leading-relaxed mb-5">
+                Расширяйте территорию города с каждой прокачкой Ратуши, стройте здания молоточком, собирайте ресурсы вручную, обучайте армию и зачищайте лагеря варваров на карте!
+            </p>
+            <button id="btn-start" class="rok-btn-gold w-full py-3.5 rounded-xl font-extrabold text-lg tracking-wide cursor-pointer">
+                ⚔️ ИГРАТЬ
+            </button>
+        </div>
+    </div>
+
+    <!-- ВЕРХНИЙ HUD -->
+    <header id="hud-top" class="hidden fixed top-2 left-2 right-2 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div class="rok-glass rounded-full pl-1.5 pr-3.5 py-1 flex items-center gap-2.5 pointer-events-auto">
+            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-amber-400 to-red-600 border-2 border-amber-200 flex items-center justify-center text-lg shadow">🐉</div>
+            <div class="leading-tight">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-xs text-amber-300 font-bold">⚔️</span>
+                    <span id="hud-power" class="text-sm font-extrabold text-white">1 500</span>
+                </div>
+                <div class="flex items-center gap-2 text-[10px]">
+                    <span id="hud-era" class="text-amber-200 font-semibold">Каменный век</span>
+                    <span class="text-emerald-300 font-bold">Войск: <span id="hud-troops">40</span></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto text-xs font-bold text-white">
+            <div class="rok-pill rounded-full px-2.5 py-1 flex items-center gap-1"><span>🌽</span><span id="res-food">1.0K</span></div>
+            <div class="rok-pill rounded-full px-2.5 py-1 flex items-center gap-1"><span>🪵</span><span id="res-wood">1.0K</span></div>
+            <div class="rok-pill rounded-full px-2.5 py-1 flex items-center gap-1"><span>🪨</span><span id="res-stone">600</span></div>
+            <div class="rok-pill rounded-full px-2.5 py-1 flex items-center gap-1"><span>🪙</span><span id="res-gold">500</span></div>
+            <div class="rok-pill rounded-full px-2.5 py-1 flex items-center gap-1 border-rose-400/50"><span>💎</span><span id="res-gems" class="text-rose-200">200</span></div>
+        </div>
+    </header>
+
+    <!-- ПРАВАЯ ПАНЕЛЬ: ОТРЯДЫ -->
+    <aside id="hud-right" class="hidden fixed right-2 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-2 pointer-events-auto">
+        <div class="rok-glass rounded-2xl p-2 flex flex-col items-center gap-1.5 text-white">
+            <div class="text-[10px] font-bold text-amber-200">Лимит: <span id="hud-squad-limit">25</span></div>
+            <div class="text-[10px] text-slate-300">В походе: <span id="hud-active-marches">0</span>/3</div>
+            <button id="btn-nearest-barb" class="w-full px-2 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-500 border border-rose-300/60 text-[10px] font-bold cursor-pointer">
+                ⚔️ К варвару
+            </button>
+            <button id="btn-nearest-node" class="w-full px-2 py-1.5 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 border border-emerald-300/60 text-[10px] font-bold cursor-pointer">
+                🪵 К ресурсам
+            </button>
+        </div>
+    </aside>
+
+    <!-- НИЖНИЙ ЛЕВЫЙ БЛОК: МОЛОТОЧЕК, ДОМОЙ, ЗУМ -->
+    <div id="hud-bottom-left" class="hidden fixed bottom-3 left-3 z-30 flex items-end gap-2 pointer-events-auto">
+        <button id="btn-home" class="rok-circle-btn w-12 h-12 rounded-full flex items-center justify-center text-xl text-white cursor-pointer" title="Центр города">🗺️</button>
+        <button id="btn-build-menu" class="rok-circle-btn rok-circle-amber w-12 h-12 rounded-full flex items-center justify-center text-xl text-white cursor-pointer" title="Строить здания">🔨</button>
+        <div class="rok-glass rounded-xl p-1 flex flex-col gap-1">
+            <button id="btn-zoom-in" class="w-8 h-8 rounded-lg bg-slate-700/80 hover:bg-slate-600 text-white font-extrabold text-lg flex items-center justify-center cursor-pointer" title="Приблизить">+</button>
+            <button id="btn-zoom-out" class="w-8 h-8 rounded-lg bg-slate-700/80 hover:bg-slate-600 text-white font-extrabold text-lg flex items-center justify-center cursor-pointer" title="Отдалить">−</button>
+        </div>
+    </div>
+
+    <!-- НИЖНИЙ ПРАВЫЙ БЛОК -->
+    <div id="hud-bottom-right" class="hidden fixed bottom-3 right-3 z-30 flex items-center gap-1.5 pointer-events-auto">
+        <button id="btn-era-up" class="rok-glass hover:border-amber-300 px-3 py-2 rounded-xl flex flex-col items-center text-[10px] font-bold text-amber-200 cursor-pointer">
+            <span class="text-base">🔬</span>Эпоха +1
+        </button>
+        <button id="btn-fullscreen" class="rok-glass hover:border-amber-300 w-10 h-11 rounded-xl flex items-center justify-center text-lg text-white cursor-pointer" title="Полный экран">⛶</button>
+    </div>
+
+    <!-- МЕНЮ СТРОИТЕЛЬСТВА (МОЛОТОЧЕК) -->
+    <div id="build-drawer" class="hidden fixed bottom-20 left-3 z-40 rok-glass rounded-2xl p-3 w-[92vw] max-w-md text-white">
+        <div class="flex items-center justify-between mb-2">
+            <h3 class="font-title text-base font-bold text-amber-300">🔨 Строительство зданий</h3>
+            <button id="build-drawer-close" class="w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-xs font-bold cursor-pointer">✕</button>
+        </div>
+        <div id="build-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"></div>
+    </div>
+
+    <!-- ПОПАП ЗДАНИЯ (УЛУЧШЕНИЕ / ОБУЧЕНИЕ / ИССЛЕДОВАНИЯ) -->
+    <div id="building-popup" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-40 rok-glass rounded-2xl p-4 w-[92vw] max-w-sm text-white">
+        <div class="flex items-center justify-between mb-2">
+            <div>
+                <h3 id="bp-name" class="font-title text-lg font-bold text-amber-300">Ратуша</h3>
+                <div class="text-xs text-slate-300">Уровень <span id="bp-lvl" class="text-emerald-300 font-bold">1</span> • <span id="bp-desc"></span></div>
+            </div>
+            <button id="bp-close" class="w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-xs font-bold cursor-pointer">✕</button>
+        </div>
+        <div id="bp-extra" class="mb-2"></div>
+        <div id="bp-cost" class="flex flex-wrap gap-2 text-xs bg-black/30 rounded-xl p-2 mb-3 border border-white/10"></div>
+        <button id="bp-upgrade" class="rok-btn-gold w-full py-2.5 rounded-xl font-extrabold text-sm cursor-pointer">⬆️ УЛУЧШИТЬ</button>
+    </div>
+
+    <!-- ПОПАП ОБЪЕКТА НА КАРТЕ (ВАРВАР ИЛИ РЕСУРСНАЯ ТОЧКА) -->
+    <div id="world-popup" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-40 rok-glass rounded-2xl p-4 w-[90vw] max-w-xs text-white">
+        <div class="flex items-center justify-between mb-2">
+            <h3 id="wp-title" class="font-title text-base font-bold text-amber-300">Варвары ур. 1</h3>
+            <button id="wp-close" class="w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-xs font-bold cursor-pointer">✕</button>
+        </div>
+        <div id="wp-info" class="text-xs text-slate-200 mb-3 leading-relaxed"></div>
+        <button id="wp-action" class="rok-btn-gold w-full py-2.5 rounded-xl font-extrabold text-sm cursor-pointer">⚔️ ОТПРАВИТЬ ОТРЯД</button>
+    </div>
+
+    <script>
+    (function () {
+        'use strict';
+
+        /* 1. БЕЗОПАСНЫЙ ЗВУК */
+        const sfx = {
+            ctx: null,
+            init() {
+                try {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC && !this.ctx) this.ctx = new AC();
+                    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+                } catch (e) {}
+            },
+            play(type) {
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.connect(gain); gain.connect(this.ctx.destination);
+                    if (type === 'click') {
+                        osc.type = 'sine'; osc.frequency.setValueAtTime(520, now);
+                        osc.frequency.exponentialRampToValueAtTime(300, now + 0.06);
+                        gain.gain.setValueAtTime(0.06, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                        osc.start(now); osc.stop(now + 0.06);
+                    } else if (type === 'collect') {
+                        osc.type = 'triangle'; osc.frequency.setValueAtTime(640, now);
+                        osc.frequency.exponentialRampToValueAtTime(980, now + 0.11);
+                        gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                        osc.start(now); osc.stop(now + 0.14);
+                    } else if (type === 'upgrade') {
+                        osc.type = 'triangle'; osc.frequency.setValueAtTime(330, now);
+                        osc.frequency.setValueAtTime(520, now + 0.09);
+                        gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                        osc.start(now); osc.stop(now + 0.24);
+                    } else if (type === 'horn') {
+                        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(196, now);
+                        osc.frequency.linearRampToValueAtTime(294, now + 0.22);
+                        gain.gain.setValueAtTime(0.05, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                        osc.start(now); osc.stop(now + 0.35);
+                    }
+                } catch (e) {}
+            }
+        };
+
+        /* 2. КОНСТАНТЫ И СОСТОЯНИЕ ИГРЫ */
+        const ERAS = [
+            { name: 'Каменный век', roof: 0x92400e, goldCost: 500, woodCost: 500 },
+            { name: 'Бронзовый век', roof: 0xb45309, goldCost: 1200, woodCost: 1200 },
+            { name: 'Железный век', roof: 0xc2410c, goldCost: 2400, woodCost: 2400 },
+            { name: 'Средневековье', roof: 0x1d4ed8, goldCost: 4800, woodCost: 4800 },
+            { name: 'Современность', roof: 0x0284c7, goldCost: 9000, woodCost: 9000 }
+        ];
+
+        const BUILDING_TYPES = {
+            townhall: { name: 'Ратуша', desc: 'Увеличивает территорию и лимит отряда', w: 4.8, d: 4.6, h: 4.0, color: 0xe7e5e4, roof: 0xb45309 },
+            farm:     { name: 'Ферма', desc: 'Производит еду 🌽 (собирайте вручную)', w: 3.3, d: 3.3, h: 1.4, color: 0xd97706, roof: 0x92400e, resType: 'food', icon: '🌽', rate: 6, cap: 80, cost: { wood: 120, stone: 40 } },
+            lumber:   { name: 'Лесопилка', desc: 'Производит дерево 🪵 (собирайте вручную)', w: 3.2, d: 3.0, h: 1.7, color: 0xa16207, roof: 0x78350f, resType: 'wood', icon: '🪵', rate: 6, cap: 80, cost: { food: 100, stone: 40 } },
+            quarry:   { name: 'Каменоломня', desc: 'Добывает камень 🪨 (собирайте вручную)', w: 3.2, d: 3.0, h: 1.6, color: 0x94a3b8, roof: 0x475569, resType: 'stone', icon: '🪨', rate: 5, cap: 70, cost: { food: 120, wood: 120 } },
+            goldmine: { name: 'Золотая шахта', desc: 'Добывает золото 🪙 (собирайте вручную)', w: 3.0, d: 3.0, h: 1.8, color: 0xfacc15, roof: 0xb45309, resType: 'gold', icon: '🪙', rate: 4, cap: 60, cost: { wood: 180, stone: 150 } },
+            barracks: { name: 'Казарма', desc: 'Обучает пехоту 🛡️ и повышает мощь', w: 3.3, d: 2.9, h: 2.2, color: 0xcbd5e1, roof: 0x1d4ed8, cost: { food: 150, wood: 160, stone: 80 } },
+            stables:  { name: 'Конюшня', desc: 'Обучает конницу 🐎', w: 3.4, d: 2.9, h: 2.0, color: 0xfde68a, roof: 0xb91c1c, cost: { food: 180, wood: 180, stone: 100 } },
+            archery:  { name: 'Стрельбище', desc: 'Обучает лучников 🏹', w: 3.1, d: 2.8, h: 1.9, color: 0xd6d3d1, roof: 0x15803d, cost: { food: 160, wood: 200, stone: 80 } },
+            academy:  { name: 'Академия', desc: 'Исследования технологий (+Мощь)', w: 3.6, d: 3.0, h: 2.7, color: 0xf8fafc, roof: 0x0284c7, cost: { food: 200, wood: 220, stone: 180 } }
+        };
+
+        const RESEARCH_LIST = [
+            { id: 'eco', name: 'Агрономия', desc: '+20% к сбору ресурсов', costGold: 150, power: 450, done: false },
+            { id: 'atk', name: 'Ковка оружия', desc: '+25% к атаке отрядов', costGold: 220, power: 700, done: false },
+            { id: 'cap', name: 'Большие склады', desc: '+50% к вместимости зданий', costGold: 260, power: 600, done: false }
+        ];
+
+        const state = {
+            started: false,
+            era: 0,
+            power: 1500,
+            troops: 40,
+            res: { food: 1000, wood: 1000, stone: 600, gold: 500, gems: 200 },
+            territoryHalf: 13, // Растёт с уровнем Ратуши: 13, 17, 21, 25, 29
+            buildings: [],
+            barbarians: [],
+            nodes: [],
+            marches: [],
+            selectedBuilding: null,
+            selectedWorldObj: null,
+            buildModeType: null
+        };
+
+        function getSquadLimit() {
+            const th = state.buildings.find(b => b.type === 'townhall');
+            const lvl = th ? th.level : 1;
+            return 25 + (lvl - 1) * 15;
+        }
+
+        function getEcoBonus() { return RESEARCH_LIST[0].done ? 1.2 : 1.0; }
+        function getCapBonus() { return RESEARCH_LIST[2].done ? 1.5 : 1.0; }
+
+        /* 3. THREE.JS СЦЕНА */
+        const canvas = document.getElementById('game-canvas');
+        let renderer;
+        try {
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        } catch (e) {
+            document.getElementById('webgl-error').classList.remove('hidden');
+            document.getElementById('webgl-error').classList.add('flex');
+            return;
+        }
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x88c958);
+        scene.fog = new THREE.FogExp2(0x98cf6d, 0.0032);
+
+        const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.5, 450);
+        let camTarget = new THREE.Vector3(0, 0, 0);
+        let camDist = 44;
+        const CAM_MIN = 18, CAM_MAX = 82;
+
+        scene.add(new THREE.HemisphereLight(0xfef9c3, 0x4d7c0f, 0.85));
+        const sun = new THREE.DirectionalLight(0xfffbeb, 1.15);
+        sun.position.set(45, 70, 35);
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(2048, 2048);
+        sun.shadow.camera.left = -65; sun.shadow.camera.right = 65;
+        sun.shadow.camera.top = 65; sun.shadow.camera.bottom = -65;
+        scene.add(sun);
+
+        const groundMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(340, 340),
+            new THREE.MeshStandardMaterial({ color: 0x7cb342, roughness: 0.95 })
+        );
+        groundMesh.rotation.x = -Math.PI / 2;
+        groundMesh.receiveShadow = true;
+        scene.add(groundMesh);
+
+        /* 4. ДИНАМИЧЕСКАЯ ГРАНИЦА ТЕРРИТОРИИ (СТЕНЫ / ЗАБОР) */
+        const wallsGroup = new THREE.Group();
+        scene.add(wallsGroup);
+        let yardMesh = null;
+
+        function rebuildWalls() {
+            while (wallsGroup.children.length > 0) wallsGroup.remove(wallsGroup.children[0]);
+            const half = state.territoryHalf;
+
+            if (yardMesh) scene.remove(yardMesh);
+            yardMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(half * 2 - 0.8, half * 2 - 0.8),
+                new THREE.MeshStandardMaterial({ color: 0x8bc34a, roughness: 0.9 })
+            );
+            yardMesh.rotation.x = -Math.PI / 2; yardMesh.position.y = 0.02; yardMesh.receiveShadow = true;
+            scene.add(yardMesh);
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.82 });
+            const trimMat = new THREE.MeshStandardMaterial({ color: ERAS[state.era].roof, roughness: 0.72 });
+
+            function seg(x, z, w, d) {
+                const m = new THREE.Mesh(new THREE.BoxGeometry(w, 2.5, d), wallMat);
+                m.position.set(x, 1.25, z); m.castShadow = true; m.receiveShadow = true; wallsGroup.add(m);
+                const t = new THREE.Mesh(new THREE.BoxGeometry(w + 0.25, 0.4, d + 0.25), trimMat);
+                t.position.set(x, 2.6, z); wallsGroup.add(t);
+            }
+            seg(0, -half, half * 2, 1.3);
+            seg(-half, 0, 1.3, half * 2);
+            seg(half, 0, 1.3, half * 2);
+            const sideLen = Math.max(2, half - 3.2);
+            seg(-(3.2 + sideLen / 2), half, sideLen, 1.3);
+            seg(3.2 + sideLen / 2, half, sideLen, 1.3);
+
+            // 4 угловые башни
+            [[-half, -half], [half, -half], [-half, half], [half, half]].forEach(([tx, tz]) => {
+                const tw = new THREE.Mesh(new THREE.BoxGeometry(2.8, 4.2, 2.8), wallMat);
+                tw.position.set(tx, 2.1, tz); tw.castShadow = true; wallsGroup.add(tw);
+                const rf = new THREE.Mesh(new THREE.ConeGeometry(2.4, 2.0, 4), trimMat);
+                rf.position.set(tx, 5.2, tz); rf.rotation.y = Math.PI / 4; wallsGroup.add(rf);
+            });
+
+            // Главные ворота (южная сторона)
+            [-3.0, 3.0].forEach(gx => {
+                const gt = new THREE.Mesh(new THREE.BoxGeometry(2.2, 4.8, 2.5), wallMat);
+                gt.position.set(gx, 2.4, half); gt.castShadow = true; wallsGroup.add(gt);
+                const gr = new THREE.Mesh(new THREE.ConeGeometry(2.0, 2.0, 4), trimMat);
+                gr.position.set(gx, 5.8, half); gr.rotation.y = Math.PI / 4; wallsGroup.add(gr);
+            });
+            const bridge = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.4, 2.2), trimMat);
+            bridge.position.set(0, 4.0, half); wallsGroup.add(bridge);
+        }
+
+        /* 5. ЗДАНИЯ С РУЧНЫМ СБОРОМ РЕСУРСОВ */
+        const labelsLayer = document.getElementById('labels-layer');
+        const clickableMeshes = [];
+
+        function createBuilding(type, x, z, level = 1) {
+            const def = BUILDING_TYPES[type];
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+
+            const base = new THREE.Mesh(new THREE.BoxGeometry(def.w + 0.3, 0.24, def.d + 0.3), new THREE.MeshStandardMaterial({ color: 0x78716c }));
+            base.position.y = 0.12; base.receiveShadow = true; group.add(base);
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(def.w, def.h, def.d), new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.72 }));
+            body.position.y = def.h / 2 + 0.2; body.castShadow = true; body.receiveShadow = true;
+            group.add(body);
+
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(def.w, def.d) * 0.76, type === 'townhall' ? 2.5 : 1.6, 4), new THREE.MeshStandardMaterial({ color: def.roof, roughness: 0.65 }));
+            roof.position.y = def.h + 0.2 + (type === 'townhall' ? 1.25 : 0.8);
+            roof.rotation.y = Math.PI / 4; roof.castShadow = true;
+            group.add(roof);
+
+            const bObj = {
+                id: 'b_' + Math.random().toString(36).slice(2, 8),
+                type, x, z, level,
+                mesh: group, roofMesh: roof,
+                upgrading: false, upgProgress: 0, upgDuration: 4,
+                training: false, trainProgress: 0, trainDuration: 4, trainCount: 0,
+                stored: 0, maxCap: def.cap ? def.cap * level : 0,
+                labelEl: null, resBubbleEl: null
+            };
+            body.userData = { kind: 'building', ref: bObj };
+            roof.userData = { kind: 'building', ref: bObj };
+            clickableMeshes.push(body, roof);
+            scene.add(group);
+
+            // Прогрессбар улучшения/обучения
+            const lbl = document.createElement('div');
+            lbl.className = 'floating-label hidden';
+            lbl.innerHTML = `<div class="bg-slate-900/90 border border-amber-400/70 rounded-full px-2 py-0.5 text-[9px] font-bold text-amber-200 shadow">
+                <div class="bar-text text-center leading-tight">...</div>
+                <div class="w-14 h-1.5 bg-slate-700 rounded-full overflow-hidden mt-0.5"><div class="bar-fill h-full bg-sky-400" style="width:0%"></div></div>
+            </div>`;
+            labelsLayer.appendChild(lbl);
+            bObj.labelEl = lbl;
+
+            // Пузырь ручного сбора ресурсов
+            if (def.resType) {
+                const bubble = document.createElement('button');
+                bubble.className = 'floating-label res-bubble hidden bg-slate-900/90 border-2 border-amber-300 rounded-full px-2 py-0.5 text-xs font-extrabold text-white shadow-lg flex items-center gap-1';
+                bubble.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    collectBuildingResource(bObj);
+                });
+                labelsLayer.appendChild(bubble);
+                bObj.resBubbleEl = bubble;
+            }
+
+            state.buildings.push(bObj);
+            return bObj;
+        }
+
+        function collectBuildingResource(b) {
+            const def = BUILDING_TYPES[b.type];
+            const amt = Math.floor(b.stored);
+            if (amt <= 0) return;
+            state.res[def.resType] += amt;
+            b.stored = 0;
+            sfx.play('collect');
+            spawnFloatText(b.x, def.h + 2.6, b.z, `+${amt} ${def.icon}`, '#fde047');
+            updateHUD();
+        }
+
+        function spawnFloatText(x, y, z, text, color) {
+            const v = new THREE.Vector3(x, y, z).project(camera);
+            const el = document.createElement('div');
+            el.className = 'float-pop';
+            el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
+            el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
+            el.style.color = color || '#fff';
+            el.textContent = text;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 1100);
+        }
+
+        /* 6. ПРИЗРАК СТРОИТЕЛЬСТВА (МОЛОТОЧЕК) */
+        const ghostMatOk = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.45 });
+        const ghostMatBad = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.45 });
+        const ghostMesh = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.0, 3.2), ghostMatOk);
+        ghostMesh.visible = false;
+        scene.add(ghostMesh);
+        let ghostValid = false;
+
+        function canPlaceAt(x, z, type) {
+            const def = BUILDING_TYPES[type];
+            const limit = state.territoryHalf - 2.6;
+            if (Math.abs(x) > limit || Math.abs(z) > limit) return false;
+            for (const b of state.buildings) {
+                const bd = BUILDING_TYPES[b.type];
+                if (Math.abs(x - b.x) < (def.w + bd.w) / 2 + 0.6 && Math.abs(z - b.z) < (def.d + bd.d) / 2 + 0.6) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /* 7. ОТКРЫТАЯ КАРТА: ЛАГЕРЯ ВАРВАРОВ И РЕСУРСНЫЕ ТОЧКИ */
+        const worldInteractiveMeshes = [];
+
+        function spawnBarbarian(distMin = 24, distMax = 72) {
+            const ang = Math.random() * Math.PI * 2;
+            const r = distMin + Math.random() * (distMax - distMin);
+            const x = Math.cos(ang) * r, z = Math.sin(ang) * r;
+            const lvl = 1 + Math.floor(Math.random() * 3);
+            const g = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.4, 0.9), new THREE.MeshStandardMaterial({ color: 0xb91c1c }));
+            body.position.y = 0.7; body.castShadow = true; g.add(body);
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), new THREE.MeshStandardMaterial({ color: 0xfca5a5 }));
+            head.position.y = 1.65; g.add(head);
+            const tent = new THREE.Mesh(new THREE.ConeGeometry(1.2, 1.5, 4), new THREE.MeshStandardMaterial({ color: 0x7f1d1d }));
+            tent.position.set(1.3, 0.75, -0.7); g.add(tent);
+            g.position.set(x, 0, z);
+            scene.add(g);
+
+            const el = document.createElement('div');
+            el.className = 'floating-label bg-rose-950/85 border border-rose-400/70 rounded-full px-1.5 py-0.5 text-[9px] font-bold text-rose-100';
+            el.textContent = `⚔️ Варвары ур.${lvl}`;
+            labelsLayer.appendChild(el);
+
+            const obj = { id: Math.random(), kind: 'barbarian', x, z, lvl, hp: 100 * lvl, maxHp: 100 * lvl, mesh: g, labelEl: el };
+            body.userData = { kind: 'world', ref: obj };
+            tent.userData = { kind: 'world', ref: obj };
+            worldInteractiveMeshes.push(body, tent);
+            state.barbarians.push(obj);
+        }
+
+        function spawnResourceNode(type) {
+            const icons = { food: '🌽', wood: '🪵', stone: '🪨', gold: '🪙' };
+            const colors = { food: 0xeab308, wood: 0x15803d, stone: 0x94a3b8, gold: 0xfacc15 };
+            const ang = Math.random() * Math.PI * 2;
+            const r = 22 + Math.random() * 52;
+            const x = Math.cos(ang) * r, z = Math.sin(ang) * r;
+            const g = new THREE.Group();
+            const base = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 0), new THREE.MeshStandardMaterial({ color: colors[type], roughness: 0.8 }));
+            base.position.y = 0.85; base.castShadow = true; g.add(base);
+            g.position.set(x, 0, z);
+            scene.add(g);
+
+            const el = document.createElement('div');
+            el.className = 'floating-label bg-slate-900/80 border border-emerald-400/60 rounded-full px-1.5 py-0.5 text-[9px] font-bold text-emerald-200';
+            el.textContent = `${icons[type]} Точка`;
+            labelsLayer.appendChild(el);
+
+            const obj = { id: Math.random(), kind: 'node', resType: type, icon: icons[type], x, z, amount: 260, mesh: g, labelEl: el };
+            base.userData = { kind: 'world', ref: obj };
+            worldInteractiveMeshes.push(base);
+            state.nodes.push(obj);
+        }
+
+        // Инициализация стартового города и открытого мира
+        rebuildWalls();
+        createBuilding('townhall', 0, -1, 1);
+        createBuilding('farm', -6, -3.5, 1);
+        createBuilding('lumber', -6, 3.5, 1);
+        createBuilding('quarry', 6, -3.5, 1);
+        createBuilding('barracks', -2.5, 5.5, 1);
+        createBuilding('academy', 5.5, 3.5, 1);
+
+        for (let i = 0; i < 14; i++) spawnBarbarian(25, 76);
+        ['food', 'wood', 'stone', 'gold'].forEach(t => { for (let i = 0; i < 4; i++) spawnResourceNode(t); });
+
+        /* 8. ПОХОДЫ ОТРЯДОВ (К ВАРВАРАМ И НА ТОЧКИ РЕСУРСОВ) */
+        function dispatchMarch(targetObj) {
+            if (state.marches.length >= 3) return showToast('⚠️ Максимум 3 активных похода!');
+            const size = Math.min(getSquadLimit(), state.troops);
+            if (size <= 0) return showToast('⚠️ Обучите войнов в Казарме!');
+            const mMesh = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.9), new THREE.MeshStandardMaterial({ color: 0x2563eb }));
+            mMesh.position.set(0, 0.55, state.territoryHalf + 1.5);
+            mMesh.castShadow = true;
+            scene.add(mMesh);
+            state.marches.push({
+                mesh: mMesh,
+                x: 0, z: state.territoryHalf + 1.5,
+                phase: 'to',
+                target: targetObj,
+                size,
+                timer: 0,
+                loot: null
+            });
+            sfx.play('horn');
+            showToast(`🛡️ Отряд (${size}) выступил в поход!`);
+            updateHUD();
+        }
+
+        /* 9. UI, ПОПАПЫ И МЕНЮ СТРОИТЕЛЬСТВА */
+        function fmt(n) {
+            if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+            if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+            return Math.floor(n).toString();
+        }
+
+        function showToast(msg) {
+            const c = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = 'rok-glass px-3.5 py-1.5 rounded-full text-xs font-bold text-amber-200 transition-opacity duration-300';
+            el.textContent = msg;
+            c.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2300);
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-power').textContent = state.power.toLocaleString('ru-RU');
+            document.getElementById('hud-era').textContent = ERAS[state.era].name;
+            document.getElementById('hud-troops').textContent = state.troops;
+            document.getElementById('hud-squad-limit').textContent = getSquadLimit();
+            document.getElementById('hud-active-marches').textContent = state.marches.length;
+            document.getElementById('res-food').textContent = fmt(state.res.food);
+            document.getElementById('res-wood').textContent = fmt(state.res.wood);
+            document.getElementById('res-stone').textContent = fmt(state.res.stone);
+            document.getElementById('res-gold').textContent = fmt(state.res.gold);
+            document.getElementById('res-gems').textContent = fmt(state.res.gems);
+        }
+
+        function openBuildDrawer() {
+            const grid = document.getElementById('build-grid');
+            grid.innerHTML = '';
+            ['farm', 'lumber', 'quarry', 'goldmine', 'barracks', 'stables', 'archery', 'academy'].forEach(t => {
+                const d = BUILDING_TYPES[t];
+                const costTxt = Object.entries(d.cost || {}).map(([k, v]) => `${k==='food'?'🌽':k==='wood'?'🪵':k==='stone'?'🪨':'🪙'}${v}`).join(' ');
+                const card = document.createElement('button');
+                card.className = 'bg-slate-800/90 hover:bg-slate-700 border border-amber-400/35 rounded-xl p-2 text-left cursor-pointer';
+                card.innerHTML = `<div class="font-bold text-amber-200">${d.name}</div><div class="text-[10px] text-slate-300 mt-0.5">${costTxt}</div>`;
+                card.addEventListener('click', () => {
+                    for (const [k, v] of Object.entries(d.cost || {})) {
+                        if (state.res[k] < v) return showToast('⚠️ Недостаточно ресурсов!');
+                    }
+                    state.buildModeType = t;
+                    ghostMesh.scale.set(d.w / 3.2, 1, d.d / 3.2);
+                    ghostMesh.visible = true;
+                    document.getElementById('build-drawer').classList.add('hidden');
+                    document.getElementById('build-mode-banner').classList.remove('hidden');
+                    document.getElementById('build-mode-text').textContent = `Размещение: ${d.name} (нажмите внутри стен)`;
+                });
+                grid.appendChild(card);
+            });
+            document.getElementById('build-drawer').classList.remove('hidden');
+        }
+
+        function openBuildingPopup(b) {
+            state.selectedBuilding = b;
+            const def = BUILDING_TYPES[b.type];
+            document.getElementById('bp-name').textContent = def.name;
+            document.getElementById('bp-lvl').textContent = b.level;
+            document.getElementById('bp-desc').textContent = def.desc;
+
+            const extra = document.getElementById('bp-extra');
+            extra.innerHTML = '';
+
+            // Обучение войнов в Казарме / Конюшне / Стрельбище
+            if (['barracks', 'stables', 'archery'].includes(b.type)) {
+                const batch = 10 + (b.level - 1) * 8;
+                const costF = batch * 8;
+                const btn = document.createElement('button');
+                btn.className = 'w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold cursor-pointer mb-1';
+                btn.textContent = b.training ? '⏳ Идёт обучение...' : `🛡️ Обучить +${batch} войнов (🌽 ${costF})`;
+                btn.addEventListener('click', () => {
+                    if (b.training) return;
+                    if (state.res.food < costF) return showToast('⚠️ Недостаточно еды!');
+                    state.res.food -= costF;
+                    b.training = true; b.trainProgress = 0; b.trainCount = batch;
+                    document.getElementById('building-popup').classList.add('hidden');
+                    showToast(`🛡️ Обучение ${batch} войнов начато!`);
+                    updateHUD();
+                });
+                extra.appendChild(btn);
+            }
+
+            // Исследования в Академии
+            if (b.type === 'academy') {
+                RESEARCH_LIST.forEach(r => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between bg-slate-800/80 rounded-lg px-2 py-1.5 mb-1 text-[11px]';
+                    row.innerHTML = `<div><b>${r.name}</b> <span class="text-slate-300">${r.desc}</span></div>`;
+                    const rbtn = document.createElement('button');
+                    rbtn.className = r.done ? 'px-2 py-0.5 rounded bg-emerald-700 text-white' : 'px-2 py-0.5 rounded bg-amber-500 text-slate-900 font-bold cursor-pointer';
+                    rbtn.textContent = r.done ? 'Готово' : `🪙 ${r.costGold}`;
+                    rbtn.addEventListener('click', () => {
+                        if (r.done) return;
+                        if (state.res.gold < r.costGold) return showToast('⚠️ Недостаточно золота!');
+                        state.res.gold -= r.costGold;
+                        r.done = true;
+                        state.power += r.power;
+                        sfx.play('upgrade');
+                        showToast(`🔬 Изучено: ${r.name}! (+${r.power} мощи)`);
+                        updateHUD();
+                        openBuildingPopup(b);
+                    });
+                    row.appendChild(rbtn);
+                    extra.appendChild(row);
+                });
+            }
+
+            const cost = { food: 120 * b.level, wood: 140 * b.level, stone: 100 * b.level };
+            document.getElementById('bp-cost').innerHTML = `<span>🌽 ${cost.food}</span><span>🪵 ${cost.wood}</span><span>🪨 ${cost.stone}</span>`;
+            document.getElementById('bp-upgrade').textContent = b.upgrading ? '⏳ Улучшается...' : '⬆️ УЛУЧШИТЬ';
+            document.getElementById('building-popup').classList.remove('hidden');
+            sfx.play('click');
+        }
+
+        function openWorldPopup(obj) {
+            state.selectedWorldObj = obj;
+            const title = document.getElementById('wp-title');
+            const info = document.getElementById('wp-info');
+            const act = document.getElementById('wp-action');
+            if (obj.kind === 'barbarian') {
+                title.textContent = `⚔️ Варвары ур. ${obj.lvl}`;
+                info.textContent = `Награда за победу: золото, дерево, еда и мощь. Ваш лимит отряда: ${getSquadLimit()}.`;
+                act.textContent = '⚔️ АТАКОВАТЬ';
+            } else {
+                title.textContent = `${obj.icon} Ресурсная точка`;
+                info.textContent = `Доступно ресурсов: ${obj.amount}. Отправьте отряд для сбора и доставки в город.`;
+                act.textContent = '🚜 СОБРАТЬ РЕСУРСЫ';
+            }
+            document.getElementById('world-popup').classList.remove('hidden');
+            sfx.play('click');
+        }
+
+        /* 10. УПРАВЛЕНИЕ КАМЕРОЙ И КЛИКАМИ */
+        const keys = {};
+        let isDragging = false, dragMoved = false, lastX = 0, lastY = 0, lastPinch = null;
+        const raycaster = new THREE.Raycaster();
+        const mouseVec = new THREE.Vector2();
+
+        window.addEventListener('keydown', e => { keys[e.code] = true; });
+        window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+        canvas.addEventListener('pointerdown', e => {
+            isDragging = true; dragMoved = false; lastX = e.clientX; lastY = e.clientY;
+        });
+
+        window.addEventListener('pointermove', e => {
+            // Призрак строительства
+            if (state.buildModeType) {
+                mouseVec.x = (e.clientX / window.innerWidth) * 2 - 1;
+                mouseVec.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                raycaster.setFromCamera(mouseVec, camera);
+                const hits = raycaster.intersectObject(groundMesh);
+                if (hits.length > 0) {
+                    const p = hits[0].point;
+                    ghostMesh.position.set(Math.round(p.x), 1.0, Math.round(p.z));
+                    ghostValid = canPlaceAt(ghostMesh.position.x, ghostMesh.position.z, state.buildModeType);
+                    ghostMesh.material = ghostValid ? ghostMatOk : ghostMatBad;
+                }
+            }
+            if (!isDragging || !state.started) return;
+            const dx = e.clientX - lastX, dy = e.clientY - lastY;
+            if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved = true;
+            lastX = e.clientX; lastY = e.clientY;
+            const pan = camDist * 0.0018;
+            camTarget.x -= (dx + dy) * pan;
+            camTarget.z -= (dy - dx) * pan;
+            camTarget.x = Math.max(-75, Math.min(75, camTarget.x));
+            camTarget.z = Math.max(-75, Math.min(75, camTarget.z));
+        });
+
+        window.addEventListener('pointerup', e => {
+            if (isDragging && !dragMoved && state.started) {
+                if (state.buildModeType) {
+                    if (ghostValid) {
+                        const t = state.buildModeType;
+                        const d = BUILDING_TYPES[t];
+                        for (const [k, v] of Object.entries(d.cost || {})) state.res[k] -= v;
+                        createBuilding(t, ghostMesh.position.x, ghostMesh.position.z, 1);
+                        state.power += 300;
+                        sfx.play('upgrade');
+                        showToast(`✅ Построено: ${d.name} (+300 мощи)`);
+                        state.buildModeType = null;
+                        ghostMesh.visible = false;
+                        document.getElementById('build-mode-banner').classList.add('hidden');
+                        updateHUD();
+                    } else {
+                        showToast('⚠️ Строить можно только на свободном месте внутри стен!');
+                    }
+                } else {
+                    mouseVec.x = (e.clientX / window.innerWidth) * 2 - 1;
+                    mouseVec.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                    raycaster.setFromCamera(mouseVec, camera);
+                    const bHits = raycaster.intersectObjects(clickableMeshes, false);
+                    if (bHits.length > 0) {
+                        openBuildingPopup(bHits[0].object.userData.ref);
+                    } else {
+                        const wHits = raycaster.intersectObjects(worldInteractiveMeshes, false);
+                        if (wHits.length > 0) openWorldPopup(wHits[0].object.userData.ref);
+                    }
+                }
+            }
+            isDragging = false;
+        });
+
+        canvas.addEventListener('wheel', e => {
+            e.preventDefault();
+            camDist = Math.max(CAM_MIN, Math.min(CAM_MAX, camDist + e.deltaY * 0.04));
+        }, { passive: false });
+
+        canvas.addEventListener('touchstart', e => {
+            if (e.touches.length === 2) {
+                lastPinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            }
+        }, { passive: true });
+        canvas.addEventListener('touchmove', e => {
+            if (e.touches.length === 2 && lastPinch !== null) {
+                const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                camDist = Math.max(CAM_MIN, Math.min(CAM_MAX, camDist + (lastPinch - dist) * 0.12));
+                lastPinch = dist;
+            }
+        }, { passive: true });
+        canvas.addEventListener('touchend', () => { lastPinch = null; }, { passive: true });
+
+        /* 11. КНОПКИ HUD */
+        function safeFullscreen() {
+            try {
+                const el = document.documentElement;
+                if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+                else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+            } catch (e) {}
+            try {
+                if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+            } catch (e) {}
+        }
+
+        document.getElementById('btn-dismiss-orientation').addEventListener('click', () => {
+            document.getElementById('orientation-overlay').classList.remove('enabled');
+        });
+        document.getElementById('btn-start').addEventListener('click', () => {
+            sfx.init(); sfx.play('horn'); safeFullscreen();
+            state.started = true;
+            document.getElementById('splash-screen').classList.add('hidden');
+            ['hud-top', 'hud-right', 'hud-bottom-left', 'hud-bottom-right'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+            updateHUD();
+        });
+        document.getElementById('btn-zoom-in').addEventListener('click', () => { camDist = Math.max(CAM_MIN, camDist - 7); });
+        document.getElementById('btn-zoom-out').addEventListener('click', () => { camDist = Math.min(CAM_MAX, camDist + 7); });
+        document.getElementById('btn-home').addEventListener('click', () => { camTarget.set(0, 0, 0); camDist = 44; });
+        document.getElementById('btn-build-menu').addEventListener('click', openBuildDrawer);
+        document.getElementById('build-drawer-close').addEventListener('click', () => document.getElementById('build-drawer').classList.add('hidden'));
+        document.getElementById('btn-cancel-build').addEventListener('click', () => {
+            state.buildModeType = null; ghostMesh.visible = false;
+            document.getElementById('build-mode-banner').classList.add('hidden');
+        });
+        document.getElementById('bp-close').addEventListener('click', () => document.getElementById('building-popup').classList.add('hidden'));
+        document.getElementById('bp-upgrade').addEventListener('click', () => {
+            const b = state.selectedBuilding;
+            if (!b || b.upgrading) return;
+            const cost = { food: 120 * b.level, wood: 140 * b.level, stone: 100 * b.level };
+            if (state.res.food < cost.food || state.res.wood < cost.wood || state.res.stone < cost.stone) return showToast('⚠️ Недостаточно ресурсов!');
+            state.res.food -= cost.food; state.res.wood -= cost.wood; state.res.stone -= cost.stone;
+            b.upgrading = true; b.upgProgress = 0;
+            sfx.play('upgrade');
+            document.getElementById('building-popup').classList.add('hidden');
+            updateHUD();
+        });
+        document.getElementById('wp-close').addEventListener('click', () => document.getElementById('world-popup').classList.add('hidden'));
+        document.getElementById('wp-action').addEventListener('click', () => {
+            if (state.selectedWorldObj) dispatchMarch(state.selectedWorldObj);
+            document.getElementById('world-popup').classList.add('hidden');
+        });
+        document.getElementById('btn-nearest-barb').addEventListener('click', () => {
+            if (state.barbarians.length) {
+                const b = state.barbarians[0];
+                camTarget.set(b.x, 0, b.z);
+                openWorldPopup(b);
+            }
+        });
+        document.getElementById('btn-nearest-node').addEventListener('click', () => {
+            if (state.nodes.length) {
+                const n = state.nodes[0];
+                camTarget.set(n.x, 0, n.z);
+                openWorldPopup(n);
+            }
+        });
+        document.getElementById('btn-era-up').addEventListener('click', () => {
+            if (state.era >= ERAS.length - 1) return showToast('🏆 Максимальная эпоха!');
+            const next = ERAS[state.era + 1];
+            if (state.res.gold < next.goldCost || state.res.wood < next.woodCost) return showToast(`Нужно ${next.goldCost}🪙 и ${next.woodCost}🪵`);
+            state.res.gold -= next.goldCost; state.res.wood -= next.woodCost;
+            state.era++; state.power += 2500;
+            state.buildings.forEach(b => { if (b.roofMesh) b.roofMesh.material.color.setHex(ERAS[state.era].roof); });
+            rebuildWalls();
+            sfx.play('horn');
+            showToast(`🚀 Новая эпоха: ${ERAS[state.era].name}!`);
+            updateHUD();
+        });
+        document.getElementById('btn-fullscreen').addEventListener('click', () => {
+            if (!document.fullscreenElement) safeFullscreen();
+            else if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        });
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        /* 12. ГЛАВНЫЙ ЦИКЛ */
+        let lastTime = performance.now();
+        const proj = new THREE.Vector3();
+
+        function projectLabel(el, x, y, z) {
+            proj.set(x, y, z).project(camera);
+            if (proj.z > 1) { el.style.display = 'none'; return; }
+            el.style.display = '';
+            el.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
+            el.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
+        }
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.1, (now - lastTime) / 1000);
+            lastTime = now;
+
+            if (state.started) {
+                const pan = 24 * dt;
+                if (keys['KeyA'] || keys['ArrowLeft']) { camTarget.x -= pan; camTarget.z += pan; }
+                if (keys['KeyD'] || keys['ArrowRight']) { camTarget.x += pan; camTarget.z -= pan; }
+                if (keys['KeyW'] || keys['ArrowUp']) { camTarget.x -= pan; camTarget.z -= pan; }
+                if (keys['KeyS'] || keys['ArrowDown']) { camTarget.x += pan; camTarget.z += pan; }
+                camTarget.x = Math.max(-75, Math.min(75, camTarget.x));
+                camTarget.z = Math.max(-75, Math.min(75, camTarget.z));
+            }
+
+            const horiz = camDist * 0.72;
+            camera.position.set(camTarget.x + horiz, camDist * 0.68, camTarget.z + horiz);
+            camera.lookAt(camTarget);
+
+            if (state.started) {
+                // Здания: накопление ресурсов (ручной сбор + лимит), апгрейды, обучение
+                state.buildings.forEach(b => {
+                    const def = BUILDING_TYPES[b.type];
+                    if (def.resType) {
+                        const cap = Math.floor(def.cap * b.level * getCapBonus());
+                        b.maxCap = cap;
+                        if (b.stored < cap) {
+                            b.stored = Math.min(cap, b.stored + def.rate * b.level * getEcoBonus() * dt);
+                        }
+                        if (b.resBubbleEl) {
+                            const full = b.stored >= cap - 0.1;
+                            if (b.stored >= 5) {
+                                b.resBubbleEl.classList.remove('hidden');
+                                b.resBubbleEl.style.borderColor = full ? '#ef4444' : '#fde047';
+                                b.resBubbleEl.textContent = full ? `${def.icon} ПОЛНО!` : `${def.icon} ${Math.floor(b.stored)}`;
+                                projectLabel(b.resBubbleEl, b.x, def.h + 2.8, b.z);
+                            } else {
+                                b.resBubbleEl.classList.add('hidden');
+                            }
+                        }
+                    }
+
+                    if (b.upgrading) {
+                        b.upgProgress += dt;
+                        b.labelEl.classList.remove('hidden');
+                        b.labelEl.querySelector('.bar-text').textContent = `Улучшение ${Math.floor((b.upgProgress / b.upgDuration) * 100)}%`;
+                        b.labelEl.querySelector('.bar-fill').style.width = `${Math.min(100, (b.upgProgress / b.upgDuration) * 100)}%`;
+                        projectLabel(b.labelEl, b.x, def.h + 3.8, b.z);
+                        if (b.upgProgress >= b.upgDuration) {
+                            b.upgrading = false; b.level++; b.labelEl.classList.add('hidden');
+                            const s = 1 + (b.level - 1) * 0.06;
+                            b.mesh.scale.set(s, s, s);
+                            state.power += 500 * b.level;
+                            if (b.type === 'townhall') {
+                                state.territoryHalf += 4;
+                                rebuildWalls();
+                                showToast(`🏰 Ратуша ур.${b.level}! Территория расширена, лимит отряда: ${getSquadLimit()}`);
+                            } else {
+                                showToast(`✅ ${def.name} ур.${b.level} (+${500 * b.level} мощи)`);
+                            }
+                            sfx.play('upgrade');
+                            updateHUD();
+                        }
+                    } else if (b.training) {
+                        b.trainProgress += dt;
+                        b.labelEl.classList.remove('hidden');
+                        b.labelEl.querySelector('.bar-text').textContent = `Обучение +${b.trainCount}`;
+                        b.labelEl.querySelector('.bar-fill').style.width = `${Math.min(100, (b.trainProgress / b.trainDuration) * 100)}%`;
+                        projectLabel(b.labelEl, b.x, def.h + 3.8, b.z);
+                        if (b.trainProgress >= b.trainDuration) {
+                            b.training = false; b.labelEl.classList.add('hidden');
+                            state.troops += b.trainCount;
+                            state.power += b.trainCount * 15;
+                            sfx.play('collect');
+                            showToast(`🛡️ Обучено +${b.trainCount} войнов (+${b.trainCount * 15} мощи)`);
+                            updateHUD();
+                        }
+                    }
+                });
+
+                // Ярлыки на открытой карте
+                state.barbarians.forEach(b => projectLabel(b.labelEl, b.x, 2.7, b.z));
+                state.nodes.forEach(n => projectLabel(n.labelEl, n.x, 2.4, n.z));
+
+                // Походы отрядов
+                for (let i = state.marches.length - 1; i >= 0; i--) {
+                    const m = state.marches[i];
+                    const speed = 10;
+                    if (m.phase === 'to') {
+                        const dx = m.target.x - m.x, dz = m.target.z - m.z;
+                        const d = Math.hypot(dx, dz);
+                        if (d < 1.5) { m.phase = 'work'; m.timer = 2.0; }
+                        else { m.x += (dx / d) * speed * dt; m.z += (dz / d) * speed * dt; m.mesh.position.set(m.x, 0.55, m.z); }
+                    } else if (m.phase === 'work') {
+                        m.timer -= dt;
+                        if (m.timer <= 0) {
+                            if (m.target.kind === 'barbarian') {
+                                const b = m.target;
+                                m.loot = { gold: 90 * b.lvl, wood: 80 * b.lvl, food: 80 * b.lvl, power: 180 * b.lvl };
+                                scene.remove(b.mesh); b.labelEl.remove();
+                                state.barbarians = state.barbarians.filter(x => x !== b);
+                                spawnBarbarian(28, 76);
+                            } else {
+                                const n = m.target;
+                                m.loot = { [n.resType]: n.amount };
+                                scene.remove(n.mesh); n.labelEl.remove();
+                                state.nodes = state.nodes.filter(x => x !== n);
+                                spawnResourceNode(n.resType);
+                            }
+                            m.phase = 'return';
+                        }
+                    } else {
+                        const dx = 0 - m.x, dz = state.territoryHalf + 1.5 - m.z;
+                        const d = Math.hypot(dx, dz);
+                        if (d < 1.5) {
+                            Object.entries(m.loot || {}).forEach(([k, v]) => {
+                                if (k === 'power') state.power += v;
+                                else state.res[k] += v;
+                            });
+                            scene.remove(m.mesh);
+                            state.marches.splice(i, 1);
+                            sfx.play('collect');
+                            showToast('🎉 Отряд вернулся с добычей!');
+                            updateHUD();
+                        } else {
+                            m.x += (dx / d) * speed * dt; m.z += (dz / d) * speed * dt; m.mesh.position.set(m.x, 0.55, m.z);
+                        }
+                    }
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+        requestAnimationFrame(animate);
+    })();
+    </script>
+</body>
+</html>
