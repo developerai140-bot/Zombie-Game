@@ -1,18 +1,61 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Development of the State — Alpha 0.4</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Development of the State — Alpha 0.5.1</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
     <style>
         html, body {
-            margin: 0; padding: 0; width: 100%; height: 100%;
-            overflow: hidden; background: #1e293b;
+            margin: 0; padding: 0; width: 100vw; height: 100dvh;
+            overflow: hidden; position: fixed; inset: 0;
+            background: #1e293b;
             font-family: 'Inter', sans-serif;
             user-select: none; -webkit-user-select: none; touch-action: none;
+        }
+        #game-root {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            overflow: hidden;
+            touch-action: none;
+            background: #1e293b;
+        }
+        @media screen and (orientation: portrait) {
+            #game-root.css-landscape-active {
+                width: 100vh;
+                height: 100vw;
+                transform: rotate(90deg) translateY(-100%);
+                transform-origin: top left;
+                top: 0;
+                left: 0;
+                right: auto;
+                bottom: auto;
+            }
+        }
+        .font-title { font-family: 'Cinzel', serif; }
+        #game-canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+        #game-canvas:active { cursor: grabbing; }
+        #hud-top {
+            top: max(8px, env(safe-area-inset-top));
+            left: max(8px, env(safe-area-inset-left));
+            right: max(8px, env(safe-area-inset-right));
+        }
+        #hud-bottom-left {
+            bottom: max(12px, env(safe-area-inset-bottom));
+            left: max(12px, env(safe-area-inset-left));
+        }
+        #hud-bottom-right {
+            bottom: max(12px, env(safe-area-inset-bottom));
+            right: max(12px, env(safe-area-inset-right));
+        }
+        #hud-right {
+            right: max(8px, env(safe-area-inset-right));
+        }
+        #rok-bottom-nav {
+            bottom: max(12px, env(safe-area-inset-bottom));
         }
         .font-title { font-family: 'Cinzel', serif; }
         #game-canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
@@ -155,6 +198,7 @@
     </style>
 </head>
 <body>
+    <div id="game-root" class="css-landscape-active">
     <!-- Ошибка WebGL -->
     <div id="webgl-error" class="hidden fixed inset-0 z-[200] bg-slate-950 flex-col items-center justify-center p-6 text-center text-white">
         <div class="text-5xl mb-3">⚠️</div>
@@ -222,6 +266,7 @@
             <div class="rok-pill rounded-full px-2.5 py-1 flex items-center gap-1"><span>🪨</span><span id="res-stone">900</span></div>
             <div class="rok-pill rounded-full px-2.5 py-1 flex items-center gap-1"><span>🪙</span><span id="res-gold">800</span></div>
             <div class="rok-pill rounded-full px-2.5 py-1 flex items-center gap-1 border-rose-400/50"><span>💎</span><span id="res-gems" class="text-rose-200">500</span></div>
+            <button id="btn-fullscreen-top" class="rok-glass rounded-full w-8 h-8 flex items-center justify-center text-white text-xs font-bold hover:bg-slate-800 cursor-pointer" title="Полный экран и поворот">⛶</button>
         </div>
     </header>
 
@@ -473,10 +518,29 @@
         <div id="wp-info" class="text-xs text-slate-200 mb-3 leading-relaxed"></div>
         <button id="wp-action" class="rok-btn-gold w-full py-2.5 rounded-xl font-extrabold text-sm cursor-pointer">⚔️ ОТПРАВИТЬ ОТРЯД</button>
     </div>
+    </div><!-- /#game-root -->
 
     <script>
     (function () {
         'use strict';
+
+        /* 0. АДАПТИВНЫЙ РАЗМЕР ДЛЯ CSS-ПОВОРОТА В АЛЬБОМНЫЙ РЕЖИМ */
+        const gameRoot = document.getElementById('game-root');
+        function isCssRotated() {
+            return gameRoot.classList.contains('css-landscape-active') && window.innerHeight > window.innerWidth;
+        }
+        function getViewSize() {
+            if (isCssRotated()) {
+                return { w: window.innerHeight, h: window.innerWidth };
+            }
+            return { w: window.innerWidth, h: window.innerHeight };
+        }
+        function mapPointer(clientX, clientY) {
+            if (isCssRotated()) {
+                return { x: clientY, y: window.innerWidth - clientX };
+            }
+            return { x: clientX, y: clientY };
+        }
 
         /* 1. БЕЗОПАСНЫЙ WEB AUDIO API */
         const sfx = {
@@ -725,7 +789,8 @@
             return;
         }
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        const initSize = getViewSize();
+        renderer.setSize(initSize.w, initSize.h);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -733,8 +798,7 @@
         scene.background = new THREE.Color(0x88c958);
         scene.fog = new THREE.FogExp2(0x98cf6d, 0.0028);
 
-        const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.5, 450);
-        let camTarget = new THREE.Vector3(0, 0, 0);
+        const camera = new THREE.PerspectiveCamera(40, initSize.w / initSize.h, 0.5, 450);
         let camDist = 44;
         const CAM_MIN = 18, CAM_MAX = 82;
 
@@ -1253,8 +1317,9 @@
             if (!b || menu.classList.contains('hidden')) return;
             proj.set(b.x, (BUILDING_TYPES[b.type].h || 2) + 1.4, b.z).project(camera);
             if (proj.z > 1) return;
-            menu.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
-            menu.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
+            const vs = getViewSize();
+            menu.style.left = `${(proj.x * 0.5 + 0.5) * vs.w}px`;
+            menu.style.top = `${(-proj.y * 0.5 + 0.5) * vs.h}px`;
         }
 
         function getBuildingStatsAtLevel(b, lvl) {
@@ -1400,18 +1465,16 @@
 
         const touchDir = { up: false, down: false, left: false, right: false };
         document.querySelectorAll('.dpad-btn').forEach(btn => {
-            const d = btn.dataset.dir;
-            btn.addEventListener('pointerdown', e => { e.stopPropagation(); touchDir[d] = true; });
-            btn.addEventListener('pointerup', () => { touchDir[d] = false; });
-            btn.addEventListener('pointerleave', () => { touchDir[d] = false; });
-            btn.addEventListener('pointercancel', () => { touchDir[d] = false; });
+        canvas.addEventListener('pointerdown', e => {
+            const p = mapPointer(e.clientX, e.clientY);
+            isDragging = true; dragMoved = false; lastX = p.x; lastY = p.y;
         });
-
-        canvas.addEventListener('pointerdown', e => { isDragging = true; dragMoved = false; lastX = e.clientX; lastY = e.clientY; });
         window.addEventListener('pointermove', e => {
+            const mp = mapPointer(e.clientX, e.clientY);
+            const vs = getViewSize();
             if (state.buildModeType) {
-                mouseVec.x = (e.clientX / window.innerWidth) * 2 - 1;
-                mouseVec.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                mouseVec.x = (mp.x / vs.w) * 2 - 1;
+                mouseVec.y = -(mp.y / vs.h) * 2 + 1;
                 raycaster.setFromCamera(mouseVec, camera);
                 const hits = raycaster.intersectObject(groundMesh);
                 if (hits.length > 0) {
@@ -1422,9 +1485,9 @@
                 }
             }
             if (!isDragging || !state.started) return;
-            const dx = e.clientX - lastX, dy = e.clientY - lastY;
+            const dx = mp.x - lastX, dy = mp.y - lastY;
             if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved = true;
-            lastX = e.clientX; lastY = e.clientY;
+            lastX = mp.x; lastY = mp.y;
             const pan = camDist * 0.0018;
             camTarget.x -= (dx + dy) * pan; camTarget.z -= (dy - dx) * pan;
             camTarget.x = Math.max(-75, Math.min(75, camTarget.x));
@@ -1448,8 +1511,10 @@
                         showToast('⚠️ Строить можно только на свободном месте внутри стен!');
                     }
                 } else {
-                    mouseVec.x = (e.clientX / window.innerWidth) * 2 - 1;
-                    mouseVec.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                    const mp = mapPointer(e.clientX, e.clientY);
+                    const vs = getViewSize();
+                    mouseVec.x = (mp.x / vs.w) * 2 - 1;
+                    mouseVec.y = -(mp.y / vs.h) * 2 + 1;
                     raycaster.setFromCamera(mouseVec, camera);
                     const bHits = raycaster.intersectObjects(clickableMeshes, false);
                     if (bHits.length > 0) openBuildingPopup(bHits[0].object.userData.ref);
@@ -1542,81 +1607,83 @@
             triggerUpgrade(state.selectedBuilding, false);
             document.getElementById('building-popup').classList.add('hidden');
         });
+        /* 12. КНОПКИ HUD И НАДЁЖНЫЙ FULLSCREEN + LANDSCAPE */
+        function syncViewport() {
+            const vs = getViewSize();
+            camera.aspect = vs.w / vs.h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(vs.w, vs.h);
+        }
 
-        // Alpha 0.5: Обработчики радиального меню и модалок
-        document.getElementById('hex-btn-info').addEventListener('click', () => {
-            if (state.selectedBuilding) { hideHexActionMenu(); openBuildingInfoModal(state.selectedBuilding); }
-        });
-        document.getElementById('hex-btn-upgrade').addEventListener('click', () => {
-            if (state.selectedBuilding) { hideHexActionMenu(); openUpgradeModal(state.selectedBuilding); }
-        });
-        document.getElementById('hex-btn-action').addEventListener('click', () => {
-            const b = state.selectedBuilding;
-            if (!b) return;
-            const def = BUILDING_TYPES[b.type];
-            hideHexActionMenu();
-            if (def.resType) {
-                collectBuildingResource(b, window.innerWidth / 2, window.innerHeight / 2);
-            } else if (['barracks', 'stables', 'archery', 'siege'].includes(b.type)) {
-                if (b.training) return showToast('⏳ Идёт обучение!');
-                const batch = 10 + (b.level - 1) * 8;
-                const costF = batch * 8;
-                if (state.res.food < costF) return showToast('⚠️ Недостаточно еды!');
-                state.res.food -= costF; b.training = true; b.trainProgress = 0; b.trainCount = batch;
-                showToast(`🛡️ Обучение ${batch} войнов начато!`); updateHUD();
-            } else {
-                openBuildingInfoModal(b);
+        function lockLandscape() {
+            try {
+                if (screen.orientation && screen.orientation.lock) {
+                    screen.orientation.lock('landscape').catch(() => {
+                        try { screen.orientation.lock('landscape-primary').catch(() => {}); } catch (e2) {}
+                    });
+                }
+            } catch (e) {}
+        }
+
+        function enterFullscreenAndLandscape() {
+            try {
+                const el = document.documentElement;
+                const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+                if (req && !document.fullscreenElement && !document.webkitFullscreenElement) {
+                    const p = req.call(el, { navigationUI: 'hide' });
+                    if (p && p.then) {
+                        p.then(() => { lockLandscape(); syncViewport(); }).catch(() => { lockLandscape(); syncViewport(); });
+                    } else {
+                        lockLandscape();
+                        syncViewport();
+                    }
+                } else {
+                    lockLandscape();
+                    syncViewport();
+                }
+            } catch (e) {
+                lockLandscape();
+                syncViewport();
             }
+        }
+
+        let firstGestureDone = false;
+        function onFirstGesture() {
+            if (firstGestureDone) return;
+            firstGestureDone = true;
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                enterFullscreenAndLandscape();
+            }
+        }
+        document.addEventListener('touchend', onFirstGesture, { passive: true, once: true });
+        document.addEventListener('pointerdown', onFirstGesture, { passive: true, once: true });
+
+        document.getElementById('btn-dismiss-orientation').addEventListener('click', () => {
+            document.getElementById('orientation-overlay').classList.remove('enabled');
+            enterFullscreenAndLandscape();
         });
-        document.getElementById('info-modal-close').addEventListener('click', () => document.getElementById('modal-building-info').classList.add('hidden'));
-        document.getElementById('btn-open-level-table').addEventListener('click', () => {
-            if (!state.selectedBuilding) return;
-            document.getElementById('modal-building-info').classList.add('hidden');
-            openLevelTableModal(state.selectedBuilding);
+        document.getElementById('btn-start').addEventListener('click', () => {
+            sfx.init(); sfx.play('horn'); enterFullscreenAndLandscape();
+            state.started = true;
+            document.getElementById('splash-screen').classList.add('hidden');
+            document.getElementById('orientation-overlay').classList.remove('enabled');
+            ['hud-top', 'hud-right', 'hud-bottom-left', 'hud-bottom-right', 'rok-bottom-nav', 'touch-dpad'].forEach(id => {
+                const el = document.getElementById(id); if (el) el.classList.remove('hidden');
+            });
+            syncViewport();
+            updateHUD();
         });
-        document.getElementById('lvl-table-back').addEventListener('click', () => {
-            document.getElementById('modal-level-table').classList.add('hidden');
-            if (state.selectedBuilding) openBuildingInfoModal(state.selectedBuilding);
-        });
-        document.getElementById('lvl-table-close').addEventListener('click', () => document.getElementById('modal-level-table').classList.add('hidden'));
-        document.getElementById('upg-modal-close').addEventListener('click', () => document.getElementById('modal-upgrade').classList.add('hidden'));
-        document.getElementById('upg-btn-instant').addEventListener('click', () => {
-            triggerUpgrade(state.selectedBuilding, true);
-            document.getElementById('modal-upgrade').classList.add('hidden');
-        });
-        document.getElementById('upg-btn-timed').addEventListener('click', () => {
-            triggerUpgrade(state.selectedBuilding, false);
-            document.getElementById('modal-upgrade').classList.add('hidden');
-        });
-        document.getElementById('wp-close').addEventListener('click', () => document.getElementById('world-popup').classList.add('hidden'));
-        document.getElementById('wp-action').addEventListener('click', () => {
-            if (state.selectedWorldObj) dispatchMarch(state.selectedWorldObj);
-            document.getElementById('world-popup').classList.add('hidden');
-        });
-        document.getElementById('btn-nearest-barb').addEventListener('click', () => {
-            if (state.barbarians.length) { const b = state.barbarians[0]; camTarget.set(b.x, 0, b.z); openWorldPopup(b); }
-        });
-        document.getElementById('btn-nearest-node').addEventListener('click', () => {
-            if (state.nodes.length) { const n = state.nodes[0]; camTarget.set(n.x, 0, n.z); openWorldPopup(n); }
-        });
-        document.getElementById('btn-era-up').addEventListener('click', () => {
-            if (state.era >= ERAS.length - 1) return showToast('🏆 Максимальная эпоха!');
-            const next = ERAS[state.era + 1];
-            if (state.res.gold < next.goldCost || state.res.wood < next.woodCost) return showToast(`Нужно ${next.goldCost}🪙 и ${next.woodCost}🪵`);
-            state.res.gold -= next.goldCost; state.res.wood -= next.woodCost;
-            state.era++; state.power += 2500;
-            state.buildings.forEach(b => { if (b.roofMesh) b.roofMesh.material.color.setHex(ERAS[state.era].roof); });
-            rebuildWalls(); sfx.play('horn'); showToast(`🚀 Новая эпоха: ${ERAS[state.era].name}!`); updateHUD();
-        });
-        document.getElementById('btn-fullscreen').addEventListener('click', () => {
-            if (!document.fullscreenElement) safeFullscreen();
+        document.getElementById('btn-fullscreen-top').addEventListener('click', () => {
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) enterFullscreenAndLandscape();
             else if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
         });
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('btn-fullscreen').addEventListener('click', () => {
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) enterFullscreenAndLandscape();
+            else if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
         });
+        window.addEventListener('resize', syncViewport);
+        window.addEventListener('orientationchange', () => setTimeout(syncViewport, 120));
+        document.addEventListener('fullscreenchange', () => setTimeout(syncViewport, 100));
 
         /* 13. ГЛАВНЫЙ ЦИКЛ */
         const minimapCanvas = document.getElementById('minimap-canvas');
@@ -1644,9 +1711,10 @@
         function projectLabel(el, x, y, z) {
             proj.set(x, y, z).project(camera);
             if (proj.z > 1) { el.style.display = 'none'; return; }
+            const vs = getViewSize();
             el.style.display = '';
-            el.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
-            el.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
+            el.style.left = `${(proj.x * 0.5 + 0.5) * vs.w}px`;
+            el.style.top = `${(-proj.y * 0.5 + 0.5) * vs.h}px`;
         }
 
         function animate(now) {
