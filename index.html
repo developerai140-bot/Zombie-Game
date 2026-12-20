@@ -50,6 +50,12 @@
             border: 2px solid #fde68a;
             box-shadow: 0 4px 12px rgba(217, 119, 6, 0.45);
         }
+        #minimap-canvas {
+            border: 1.5px solid rgba(251, 191, 36, 0.55);
+            background: rgba(15, 23, 42, 0.9);
+            border-radius: 10px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+        }
         .floating-label {
             position: absolute;
             transform: translate(-50%, -100%);
@@ -83,12 +89,14 @@
     </style>
 </head>
 <body>
+    <!-- Ошибка WebGL -->
     <div id="webgl-error" class="hidden fixed inset-0 z-[200] bg-slate-950 flex-col items-center justify-center p-6 text-center text-white">
         <div class="text-5xl mb-3">⚠️</div>
         <h2 class="text-2xl font-bold text-amber-400 mb-2">WebGL недоступен</h2>
         <p class="text-sm text-slate-300 max-w-md">Пожалуйста, включите аппаратное ускорение в браузере для запуска 3D-стратегии.</p>
     </div>
 
+    <!-- Предупреждение о вертикальной ориентации -->
     <div id="orientation-overlay" class="enabled fixed inset-0 z-[150] bg-slate-950/95 backdrop-blur-md flex-col items-center justify-center p-6 text-center">
         <div class="text-6xl mb-4 animate-bounce">📱🔄</div>
         <h2 class="font-title text-2xl font-bold text-amber-300 mb-2">Поверните экран горизонтально</h2>
@@ -137,6 +145,9 @@
                     <span class="text-emerald-300 font-bold">Войск: <span id="hud-troops">40</span></span>
                 </div>
             </div>
+            <div class="hidden sm:flex items-center gap-1 ml-2 pl-2 border-l border-white/20 text-[10px] font-bold text-amber-200">
+                <span id="hud-coords">#4229 X:1075 Y:690</span>
+            </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto text-xs font-bold text-white">
@@ -162,9 +173,27 @@
         </div>
     </aside>
 
-    <!-- НИЖНИЙ ЛЕВЫЙ БЛОК: МОЛОТОЧЕК, ДОМОЙ, ЗУМ -->
+    <!-- МИНИКАРТА (ПРАВЫЙ ВЕРХНИЙ УГОЛ В РЕЖИМЕ КАРТЫ МИРА) -->
+    <div id="minimap-wrap" class="hidden fixed top-14 right-2 z-30 pointer-events-auto">
+        <canvas id="minimap-canvas" width="128" height="92" title="Миникарта"></canvas>
+    </div>
+
+    <!-- ЛЕВАЯ ПАНЕЛЬ «ФИЛЬТР» (КАРТА МИРА) -->
+    <div id="filter-panel" class="hidden fixed top-16 left-2 z-30 rok-glass rounded-xl p-2.5 w-40 text-white text-[11px] pointer-events-auto">
+        <button id="filter-toggle-btn" class="w-full flex items-center justify-between font-bold text-amber-200 cursor-pointer">
+            <span>🔽 Фильтр</span>
+        </button>
+        <div id="filter-body" class="mt-2 flex flex-col gap-1.5">
+            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="flt-alliance" checked class="accent-emerald-400"> Альянс</label>
+            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="flt-resources" checked class="accent-emerald-400"> Ресурсы</label>
+            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="flt-barbs" checked class="accent-emerald-400"> Крепость варваров</label>
+            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="flt-labels" checked class="accent-emerald-400"> Метки</label>
+        </div>
+    </div>
+
+    <!-- НИЖНИЙ ЛЕВЫЙ БЛОК: ПЕРЕКЛЮЧАТЕЛЬ КАРТА/КРЕПОСТЬ, МОЛОТОЧЕК, ЗУМ -->
     <div id="hud-bottom-left" class="hidden fixed bottom-3 left-3 z-30 flex items-end gap-2 pointer-events-auto">
-        <button id="btn-home" class="rok-circle-btn w-12 h-12 rounded-full flex items-center justify-center text-xl text-white cursor-pointer" title="Центр города">🗺️</button>
+        <button id="btn-home" class="rok-circle-btn w-12 h-12 rounded-full flex items-center justify-center text-xl text-white cursor-pointer" title="Карта мира / Крепость">🗺️</button>
         <button id="btn-build-menu" class="rok-circle-btn rok-circle-amber w-12 h-12 rounded-full flex items-center justify-center text-xl text-white cursor-pointer" title="Строить здания">🔨</button>
         <div class="rok-glass rounded-xl p-1 flex flex-col gap-1">
             <button id="btn-zoom-in" class="w-8 h-8 rounded-lg bg-slate-700/80 hover:bg-slate-600 text-white font-extrabold text-lg flex items-center justify-center cursor-pointer" title="Приблизить">+</button>
@@ -172,32 +201,47 @@
         </div>
     </div>
 
-    <!-- НИЖНИЙ ПРАВЫЙ БЛОК -->
-    <div id="hud-bottom-right" class="hidden fixed bottom-3 right-3 z-30 flex items-center gap-1.5 pointer-events-auto">
-        <button id="btn-era-up" class="rok-glass hover:border-amber-300 px-3 py-2 rounded-xl flex flex-col items-center text-[10px] font-bold text-amber-200 cursor-pointer">
-            <span class="text-base">🔬</span>Эпоха +1
-        </button>
-        <button id="btn-fullscreen" class="rok-glass hover:border-amber-300 w-10 h-11 rounded-xl flex items-center justify-center text-lg text-white cursor-pointer" title="Полный экран">⛶</button>
+    <!-- СЕНСОРНЫЙ D-PAD (ДЛЯ МОБИЛЬНЫХ) -->
+    <div id="touch-dpad" class="hidden sm:hidden fixed bottom-20 right-3 z-30 grid grid-cols-3 gap-1 pointer-events-auto">
+        <div></div>
+        <button data-dir="up" class="dpad-btn w-9 h-9 rounded-lg rok-glass text-white font-bold flex items-center justify-center active:scale-90">▲</button>
+        <div></div>
+        <button data-dir="left" class="dpad-btn w-9 h-9 rounded-lg rok-glass text-white font-bold flex items-center justify-center active:scale-90">◀</button>
+        <button data-dir="down" class="dpad-btn w-9 h-9 rounded-lg rok-glass text-white font-bold flex items-center justify-center active:scale-90">▼</button>
+        <button data-dir="right" class="dpad-btn w-9 h-9 rounded-lg rok-glass text-white font-bold flex items-center justify-center active:scale-90">▶</button>
+    </div>
+
+    <!-- НИЖНЯЯ НАВИГАЦИОННАЯ ПАНЕЛЬ (RoK СТИЛЬ) -->
+    <nav id="rok-bottom-nav" class="hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-30 rok-glass rounded-full px-3 py-1.5 hidden sm:flex items-center gap-2 text-[10px] font-bold text-slate-100 pointer-events-auto">
+        <button class="nav-stub px-2 py-1 rounded-full hover:bg-white/10 cursor-pointer">⚔️ Кампания</button>
+        <button class="nav-stub px-2 py-1 rounded-full hover:bg-white/10 cursor-pointer">🎒 Предметы</button>
+        <button class="nav-stub px-2 py-1 rounded-full hover:bg-white/10 cursor-pointer">🛡️ Альянс</button>
+        <button class="nav-stub px-2 py-1 rounded-full hover:bg-white/10 cursor-pointer">🪖 Командир</button>
+        <button class="nav-stub px-2 py-1 rounded-full hover:bg-white/10 cursor-pointer">✉️ Почта</button>
+    </nav>
+
+    <!-- НИЖНИЙ ПРАВЫЙ БЛОК: ЭПОХА И FULLSCREEN -->
+    <div id="hud-bottom-right" class="hidden fixed bottom-3 right-3 z-30 flex items-center gap-2 pointer-events-auto">
+        <button id="btn-era-up" class="rok-glass rounded-full px-3 py-2 text-xs font-bold text-amber-200 hover:bg-slate-800 cursor-pointer" title="Следующая эпоха">🚀 Эпоха</button>
+        <button id="btn-fullscreen" class="rok-glass rounded-full w-10 h-10 flex items-center justify-center text-white text-sm font-bold hover:bg-slate-800 cursor-pointer" title="Полный экран">⛶</button>
     </div>
 
     <!-- МЕНЮ СТРОИТЕЛЬСТВА (МОЛОТОЧЕК) -->
     <div id="build-drawer" class="hidden fixed bottom-20 left-3 z-40 rok-glass rounded-2xl p-3 w-[92vw] max-w-md text-white">
         <div class="flex items-center justify-between mb-2">
-            <h3 class="font-title text-base font-bold text-amber-300">🔨 Строительство зданий</h3>
+            <h3 class="font-title text-sm font-bold text-amber-300">🔨 Строительство зданий</h3>
             <button id="build-drawer-close" class="w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-xs font-bold cursor-pointer">✕</button>
         </div>
         <div id="build-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"></div>
     </div>
 
-    <!-- ПОПАП ЗДАНИЯ (УЛУЧШЕНИЕ / ОБУЧЕНИЕ / ИССЛЕДОВАНИЯ) -->
+    <!-- ПОПАП ВЫБРАННОГО ЗДАНИЯ -->
     <div id="building-popup" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-40 rok-glass rounded-2xl p-4 w-[92vw] max-w-sm text-white">
-        <div class="flex items-center justify-between mb-2">
-            <div>
-                <h3 id="bp-name" class="font-title text-lg font-bold text-amber-300">Ратуша</h3>
-                <div class="text-xs text-slate-300">Уровень <span id="bp-lvl" class="text-emerald-300 font-bold">1</span> • <span id="bp-desc"></span></div>
-            </div>
+        <div class="flex items-center justify-between mb-1.5">
+            <h3 id="bp-name" class="font-title text-base font-bold text-amber-300">Ратуша</h3>
             <button id="bp-close" class="w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-xs font-bold cursor-pointer">✕</button>
         </div>
+        <div class="text-xs text-slate-300 mb-2">Уровень <b id="bp-lvl" class="text-white">1</b> • <span id="bp-desc">...</span></div>
         <div id="bp-extra" class="mb-2"></div>
         <div id="bp-cost" class="flex flex-wrap gap-2 text-xs bg-black/30 rounded-xl p-2 mb-3 border border-white/10"></div>
         <button id="bp-upgrade" class="rok-btn-gold w-full py-2.5 rounded-xl font-extrabold text-sm cursor-pointer">⬆️ УЛУЧШИТЬ</button>
@@ -288,11 +332,13 @@
 
         const state = {
             started: false,
+            viewMode: 'city', // 'city' | 'world'
             era: 0,
             power: 1500,
             troops: 40,
             res: { food: 1000, wood: 1000, stone: 600, gold: 500, gems: 200 },
             territoryHalf: 13, // Растёт с уровнем Ратуши: 13, 17, 21, 25, 29
+            filters: { alliance: true, resources: true, barbs: true, labels: true },
             buildings: [],
             barbarians: [],
             nodes: [],
@@ -408,6 +454,17 @@
         const labelsLayer = document.getElementById('labels-layer');
         const clickableMeshes = [];
 
+        function spawnFloatText(x, y, text, color) {
+            const el = document.createElement('div');
+            el.className = 'float-pop';
+            el.style.left = x + 'px';
+            el.style.top = y + 'px';
+            el.style.color = color || '#fde047';
+            el.textContent = text;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 1100);
+        }
+
         function createBuilding(type, x, z, level = 1) {
             const def = BUILDING_TYPES[type];
             const group = new THREE.Group();
@@ -455,7 +512,7 @@
                 bubble.className = 'floating-label res-bubble hidden bg-slate-900/90 border-2 border-amber-300 rounded-full px-2 py-0.5 text-xs font-extrabold text-white shadow-lg flex items-center gap-1';
                 bubble.addEventListener('click', (ev) => {
                     ev.stopPropagation();
-                    collectBuildingResource(bObj);
+                    collectBuildingResource(bObj, ev.clientX, ev.clientY);
                 });
                 labelsLayer.appendChild(bubble);
                 bObj.resBubbleEl = bubble;
@@ -465,30 +522,19 @@
             return bObj;
         }
 
-        function collectBuildingResource(b) {
+        function collectBuildingResource(b, cx, cy) {
             const def = BUILDING_TYPES[b.type];
             const amt = Math.floor(b.stored);
             if (amt <= 0) return;
             state.res[def.resType] += amt;
             b.stored = 0;
+            if (b.resBubbleEl) b.resBubbleEl.classList.add('hidden');
             sfx.play('collect');
-            spawnFloatText(b.x, def.h + 2.6, b.z, `+${amt} ${def.icon}`, '#fde047');
+            spawnFloatText(cx || window.innerWidth / 2, cy || window.innerHeight / 2, `+${amt} ${def.icon}`, '#fde047');
             updateHUD();
         }
 
-        function spawnFloatText(x, y, z, text, color) {
-            const v = new THREE.Vector3(x, y, z).project(camera);
-            const el = document.createElement('div');
-            el.className = 'float-pop';
-            el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
-            el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
-            el.style.color = color || '#fff';
-            el.textContent = text;
-            document.body.appendChild(el);
-            setTimeout(() => el.remove(), 1100);
-        }
-
-        /* 6. ПРИЗРАК СТРОИТЕЛЬСТВА (МОЛОТОЧЕК) */
+        /* 6. ПРИЗРАК СТРОИТЕЛЬСТВА (РЕЖИМ МОЛОТОЧКА) */
         const ghostMatOk = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.45 });
         const ghostMatBad = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.45 });
         const ghostMesh = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.0, 3.2), ghostMatOk);
@@ -497,20 +543,54 @@
         let ghostValid = false;
 
         function canPlaceAt(x, z, type) {
-            const def = BUILDING_TYPES[type];
-            const limit = state.territoryHalf - 2.6;
-            if (Math.abs(x) > limit || Math.abs(z) > limit) return false;
+            const half = state.territoryHalf - 2.4;
+            if (Math.abs(x) > half || Math.abs(z) > half) return false;
             for (const b of state.buildings) {
-                const bd = BUILDING_TYPES[b.type];
-                if (Math.abs(x - b.x) < (def.w + bd.w) / 2 + 0.6 && Math.abs(z - b.z) < (def.d + bd.d) / 2 + 0.6) {
-                    return false;
-                }
+                if (Math.hypot(b.x - x, b.z - z) < 3.6) return false;
             }
             return true;
         }
 
-        /* 7. ОТКРЫТАЯ КАРТА: ЛАГЕРЯ ВАРВАРОВ И РЕСУРСНЫЕ ТОЧКИ */
+        /* 7. ОТКРЫТАЯ КАРТА: ЛАГЕРЯ ВАРВАРОВ, РЕСУРСНЫЕ ТОЧКИ, ГРАНИЦЫ АЛЬЯНСА И ОБЛАКА */
         const worldInteractiveMeshes = [];
+        const allianceGroup = new THREE.Group();
+        scene.add(allianceGroup);
+
+        const allianceHalf = 46;
+        const borderLineGeo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-allianceHalf, 0.25, -allianceHalf),
+            new THREE.Vector3(allianceHalf, 0.25, -allianceHalf),
+            new THREE.Vector3(allianceHalf, 0.25, allianceHalf),
+            new THREE.Vector3(-allianceHalf, 0.25, allianceHalf),
+            new THREE.Vector3(-allianceHalf, 0.25, -allianceHalf)
+        ]);
+        const borderLine = new THREE.Line(borderLineGeo, new THREE.LineBasicMaterial({ color: 0xef4444, linewidth: 2 }));
+        allianceGroup.add(borderLine);
+
+        const towerMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.5 });
+        [
+            [-allianceHalf, -allianceHalf], [allianceHalf, -allianceHalf],
+            [-allianceHalf, allianceHalf], [allianceHalf, allianceHalf],
+            [0, -allianceHalf], [0, allianceHalf], [-allianceHalf, 0], [allianceHalf, 0]
+        ].forEach(([tx, tz]) => {
+            const tw = new THREE.Mesh(new THREE.BoxGeometry(2.0, 3.6, 2.0), towerMat);
+            tw.position.set(tx, 1.8, tz); tw.castShadow = true; allianceGroup.add(tw);
+        });
+
+        // Облака по краям карты (туман войны)
+        const cloudMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0.5 });
+        for (let i = 0; i < 18; i++) {
+            const a = (i / 18) * Math.PI * 2;
+            const r = 82 + Math.random() * 14;
+            const cl = new THREE.Mesh(new THREE.SphereGeometry(6 + Math.random() * 4, 8, 8), cloudMat);
+            cl.scale.set(1.5, 0.45, 1.2);
+            cl.position.set(Math.cos(a) * r, 4, Math.sin(a) * r);
+            scene.add(cl);
+        }
+
+        // Зелёные пунктирные линии походов
+        const marchLinesGroup = new THREE.Group();
+        scene.add(marchLinesGroup);
 
         function spawnBarbarian(distMin = 24, distMax = 72) {
             const ang = Math.random() * Math.PI * 2;
@@ -574,7 +654,7 @@
         for (let i = 0; i < 14; i++) spawnBarbarian(25, 76);
         ['food', 'wood', 'stone', 'gold'].forEach(t => { for (let i = 0; i < 4; i++) spawnResourceNode(t); });
 
-        /* 8. ПОХОДЫ ОТРЯДОВ (К ВАРВАРАМ И НА ТОЧКИ РЕСУРСОВ) */
+        /* 8. ПОХОДЫ ОТРЯДОВ */
         function dispatchMarch(targetObj) {
             if (state.marches.length >= 3) return showToast('⚠️ Максимум 3 активных похода!');
             const size = Math.min(getSquadLimit(), state.troops);
@@ -661,7 +741,6 @@
             const extra = document.getElementById('bp-extra');
             extra.innerHTML = '';
 
-            // Обучение войнов в Казарме / Конюшне / Стрельбище
             if (['barracks', 'stables', 'archery'].includes(b.type)) {
                 const batch = 10 + (b.level - 1) * 8;
                 const costF = batch * 8;
@@ -680,7 +759,6 @@
                 extra.appendChild(btn);
             }
 
-            // Исследования в Академии
             if (b.type === 'academy') {
                 RESEARCH_LIST.forEach(r => {
                     const row = document.createElement('div');
@@ -739,12 +817,21 @@
         window.addEventListener('keydown', e => { keys[e.code] = true; });
         window.addEventListener('keyup', e => { keys[e.code] = false; });
 
+        // Сенсорный D-Pad
+        const touchDir = { up: false, down: false, left: false, right: false };
+        document.querySelectorAll('.dpad-btn').forEach(btn => {
+            const d = btn.dataset.dir;
+            btn.addEventListener('pointerdown', e => { e.stopPropagation(); touchDir[d] = true; });
+            btn.addEventListener('pointerup', () => { touchDir[d] = false; });
+            btn.addEventListener('pointerleave', () => { touchDir[d] = false; });
+            btn.addEventListener('pointercancel', () => { touchDir[d] = false; });
+        });
+
         canvas.addEventListener('pointerdown', e => {
             isDragging = true; dragMoved = false; lastX = e.clientX; lastY = e.clientY;
         });
 
         window.addEventListener('pointermove', e => {
-            // Призрак строительства
             if (state.buildModeType) {
                 mouseVec.x = (e.clientX / window.innerWidth) * 2 - 1;
                 mouseVec.y = -(e.clientY / window.innerHeight) * 2 + 1;
@@ -840,12 +927,44 @@
             sfx.init(); sfx.play('horn'); safeFullscreen();
             state.started = true;
             document.getElementById('splash-screen').classList.add('hidden');
-            ['hud-top', 'hud-right', 'hud-bottom-left', 'hud-bottom-right'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+            ['hud-top', 'hud-right', 'hud-bottom-left', 'hud-bottom-right', 'rok-bottom-nav', 'touch-dpad'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.remove('hidden');
+            });
             updateHUD();
+        });
+        document.querySelectorAll('.nav-stub').forEach(btn => {
+            btn.addEventListener('click', () => showToast(`📌 Раздел «${btn.textContent.trim()}» скоро в обновлении!`));
+        });
+        document.getElementById('filter-toggle-btn').addEventListener('click', () => {
+            document.getElementById('filter-body').classList.toggle('hidden');
+        });
+        ['alliance', 'resources', 'barbs', 'labels'].forEach(key => {
+            const el = document.getElementById('flt-' + key);
+            if (el) el.addEventListener('change', () => {
+                state.filters[key] = el.checked;
+                allianceGroup.visible = state.filters.alliance;
+            });
         });
         document.getElementById('btn-zoom-in').addEventListener('click', () => { camDist = Math.max(CAM_MIN, camDist - 7); });
         document.getElementById('btn-zoom-out').addEventListener('click', () => { camDist = Math.min(CAM_MAX, camDist + 7); });
-        document.getElementById('btn-home').addEventListener('click', () => { camTarget.set(0, 0, 0); camDist = 44; });
+        document.getElementById('btn-home').addEventListener('click', () => {
+            state.viewMode = state.viewMode === 'city' ? 'world' : 'city';
+            const btnHome = document.getElementById('btn-home');
+            if (state.viewMode === 'world') {
+                camDist = 72;
+                btnHome.textContent = '🏰';
+                document.getElementById('filter-panel').classList.remove('hidden');
+                document.getElementById('minimap-wrap').classList.remove('hidden');
+            } else {
+                camTarget.set(0, 0, 0);
+                camDist = 42;
+                btnHome.textContent = '🗺️';
+                document.getElementById('filter-panel').classList.add('hidden');
+                document.getElementById('minimap-wrap').classList.add('hidden');
+            }
+            sfx.play('click');
+        });
         document.getElementById('btn-build-menu').addEventListener('click', openBuildDrawer);
         document.getElementById('build-drawer-close').addEventListener('click', () => document.getElementById('build-drawer').classList.add('hidden'));
         document.getElementById('btn-cancel-build').addEventListener('click', () => {
@@ -906,6 +1025,34 @@
         });
 
         /* 12. ГЛАВНЫЙ ЦИКЛ */
+        const minimapCanvas = document.getElementById('minimap-canvas');
+        const minimapCtx = minimapCanvas ? minimapCanvas.getContext('2d') : null;
+        function drawMinimap() {
+            if (!minimapCtx || state.viewMode !== 'world') return;
+            const w = minimapCanvas.width, h = minimapCanvas.height;
+            minimapCtx.fillStyle = '#3f6212';
+            minimapCtx.fillRect(0, 0, w, h);
+            const mapX = x => ((x + 85) / 170) * w;
+            const mapZ = z => ((z + 85) / 170) * h;
+            if (state.filters.alliance) {
+                minimapCtx.strokeStyle = '#ef4444';
+                minimapCtx.lineWidth = 1.5;
+                minimapCtx.strokeRect(mapX(-allianceHalf), mapZ(-allianceHalf), mapX(allianceHalf) - mapX(-allianceHalf), mapZ(allianceHalf) - mapZ(-allianceHalf));
+            }
+            if (state.filters.resources) {
+                minimapCtx.fillStyle = '#4ade80';
+                state.nodes.forEach(n => minimapCtx.fillRect(mapX(n.x) - 1.5, mapZ(n.z) - 1.5, 3, 3));
+            }
+            if (state.filters.barbs) {
+                minimapCtx.fillStyle = '#f87171';
+                state.barbarians.forEach(b => minimapCtx.fillRect(mapX(b.x) - 2, mapZ(b.z) - 2, 4, 4));
+            }
+            minimapCtx.fillStyle = '#38bdf8';
+            minimapCtx.beginPath();
+            minimapCtx.arc(mapX(0), mapZ(0), 3.5, 0, Math.PI * 2);
+            minimapCtx.fill();
+        }
+
         let lastTime = performance.now();
         const proj = new THREE.Vector3();
 
@@ -924,10 +1071,10 @@
 
             if (state.started) {
                 const pan = 24 * dt;
-                if (keys['KeyA'] || keys['ArrowLeft']) { camTarget.x -= pan; camTarget.z += pan; }
-                if (keys['KeyD'] || keys['ArrowRight']) { camTarget.x += pan; camTarget.z -= pan; }
-                if (keys['KeyW'] || keys['ArrowUp']) { camTarget.x -= pan; camTarget.z -= pan; }
-                if (keys['KeyS'] || keys['ArrowDown']) { camTarget.x += pan; camTarget.z += pan; }
+                if (keys['KeyA'] || keys['ArrowLeft'] || touchDir.left) { camTarget.x -= pan; camTarget.z += pan; }
+                if (keys['KeyD'] || keys['ArrowRight'] || touchDir.right) { camTarget.x += pan; camTarget.z -= pan; }
+                if (keys['KeyW'] || keys['ArrowUp'] || touchDir.up) { camTarget.x -= pan; camTarget.z -= pan; }
+                if (keys['KeyS'] || keys['ArrowDown'] || touchDir.down) { camTarget.x += pan; camTarget.z += pan; }
                 camTarget.x = Math.max(-75, Math.min(75, camTarget.x));
                 camTarget.z = Math.max(-75, Math.min(75, camTarget.z));
             }
@@ -937,22 +1084,42 @@
             camera.lookAt(camTarget);
 
             if (state.started) {
-                // Здания: накопление ресурсов (ручной сбор + лимит), апгрейды, обучение
+                const coordsEl = document.getElementById('hud-coords');
+                if (coordsEl) {
+                    coordsEl.textContent = `#4229 X:${Math.round(1075 + camTarget.x)} Y:${Math.round(690 + camTarget.z)}`;
+                }
+
+                // Зелёные пунктирные линии походов
+                while (marchLinesGroup.children.length > 0) marchLinesGroup.remove(marchLinesGroup.children[0]);
+                state.marches.forEach(m => {
+                    const geo = new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(m.x, 0.35, m.z),
+                        new THREE.Vector3(m.phase === 'to' ? m.target.x : 0, 0.35, m.phase === 'to' ? m.target.z : state.territoryHalf + 1.5)
+                    ]);
+                    const line = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: 0x22c55e, dashSize: 1.2, gapSize: 0.8 }));
+                    line.computeLineDistances();
+                    marchLinesGroup.add(line);
+                });
+                drawMinimap();
+
+                // Обновление зданий (производство с лимитом, улучшения, обучение)
                 state.buildings.forEach(b => {
                     const def = BUILDING_TYPES[b.type];
                     if (def.resType) {
                         const cap = Math.floor(def.cap * b.level * getCapBonus());
+                        const rate = def.rate * b.level * getEcoBonus();
                         b.maxCap = cap;
-                        if (b.stored < cap) {
-                            b.stored = Math.min(cap, b.stored + def.rate * b.level * getEcoBonus() * dt);
-                        }
+                        if (b.stored < cap) b.stored = Math.min(cap, b.stored + rate * dt);
                         if (b.resBubbleEl) {
-                            const full = b.stored >= cap - 0.1;
                             if (b.stored >= 5) {
+                                const isFull = b.stored >= cap - 0.5;
                                 b.resBubbleEl.classList.remove('hidden');
-                                b.resBubbleEl.style.borderColor = full ? '#ef4444' : '#fde047';
-                                b.resBubbleEl.textContent = full ? `${def.icon} ПОЛНО!` : `${def.icon} ${Math.floor(b.stored)}`;
-                                projectLabel(b.resBubbleEl, b.x, def.h + 2.8, b.z);
+                                b.resBubbleEl.classList.toggle('border-rose-500', isFull);
+                                b.resBubbleEl.classList.toggle('border-amber-300', !isFull);
+                                b.resBubbleEl.innerHTML = isFull
+                                    ? `${def.icon} <span class="text-rose-400">ПОЛНО!</span>`
+                                    : `${def.icon} ${Math.floor(b.stored)}`;
+                                projectLabel(b.resBubbleEl, b.x, def.h + 2.4, b.z);
                             } else {
                                 b.resBubbleEl.classList.add('hidden');
                             }
@@ -998,51 +1165,68 @@
                 });
 
                 // Ярлыки на открытой карте
-                state.barbarians.forEach(b => projectLabel(b.labelEl, b.x, 2.7, b.z));
-                state.nodes.forEach(n => projectLabel(n.labelEl, n.x, 2.4, n.z));
+                state.barbarians.forEach(b => {
+                    b.mesh.visible = state.filters.barbs;
+                    if (state.filters.barbs && state.filters.labels) projectLabel(b.labelEl, b.x, 2.7, b.z);
+                    else b.labelEl.style.display = 'none';
+                });
+                state.nodes.forEach(n => {
+                    n.mesh.visible = state.filters.resources;
+                    if (state.filters.resources && state.filters.labels) projectLabel(n.labelEl, n.x, 2.4, n.z);
+                    else n.labelEl.style.display = 'none';
+                });
 
-                // Походы отрядов
+                // Движение походов
+                const speed = 10;
                 for (let i = state.marches.length - 1; i >= 0; i--) {
                     const m = state.marches[i];
-                    const speed = 10;
                     if (m.phase === 'to') {
                         const dx = m.target.x - m.x, dz = m.target.z - m.z;
                         const d = Math.hypot(dx, dz);
-                        if (d < 1.5) { m.phase = 'work'; m.timer = 2.0; }
-                        else { m.x += (dx / d) * speed * dt; m.z += (dz / d) * speed * dt; m.mesh.position.set(m.x, 0.55, m.z); }
+                        if (d < 1.2) {
+                            m.phase = 'work';
+                            m.timer = 2.0;
+                        } else {
+                            m.x += (dx / d) * speed * dt; m.z += (dz / d) * speed * dt;
+                            m.mesh.position.set(m.x, 0.55, m.z);
+                        }
                     } else if (m.phase === 'work') {
                         m.timer -= dt;
                         if (m.timer <= 0) {
                             if (m.target.kind === 'barbarian') {
-                                const b = m.target;
-                                m.loot = { gold: 90 * b.lvl, wood: 80 * b.lvl, food: 80 * b.lvl, power: 180 * b.lvl };
-                                scene.remove(b.mesh); b.labelEl.remove();
-                                state.barbarians = state.barbarians.filter(x => x !== b);
-                                spawnBarbarian(28, 76);
+                                m.loot = { food: 120 * m.target.lvl, wood: 120 * m.target.lvl, gold: 80 * m.target.lvl };
+                                state.power += 250 * m.target.lvl;
+                                scene.remove(m.target.mesh);
+                                if (m.target.labelEl) m.target.labelEl.remove();
+                                const idx = state.barbarians.indexOf(m.target);
+                                if (idx !== -1) state.barbarians.splice(idx, 1);
+                                spawnBarbarian(25, 76);
                             } else {
-                                const n = m.target;
-                                m.loot = { [n.resType]: n.amount };
-                                scene.remove(n.mesh); n.labelEl.remove();
-                                state.nodes = state.nodes.filter(x => x !== n);
-                                spawnResourceNode(n.resType);
+                                m.loot = { [m.target.resType]: m.target.amount };
+                                scene.remove(m.target.mesh);
+                                if (m.target.labelEl) m.target.labelEl.remove();
+                                const idx = state.nodes.indexOf(m.target);
+                                if (idx !== -1) state.nodes.splice(idx, 1);
+                                spawnResourceNode(m.target.resType);
                             }
                             m.phase = 'return';
                         }
-                    } else {
-                        const dx = 0 - m.x, dz = state.territoryHalf + 1.5 - m.z;
+                    } else if (m.phase === 'return') {
+                        const homeZ = state.territoryHalf + 1.5;
+                        const dx = 0 - m.x, dz = homeZ - m.z;
                         const d = Math.hypot(dx, dz);
-                        if (d < 1.5) {
-                            Object.entries(m.loot || {}).forEach(([k, v]) => {
-                                if (k === 'power') state.power += v;
-                                else state.res[k] += v;
-                            });
+                        if (d < 1.2) {
+                            if (m.loot) {
+                                for (const [k, v] of Object.entries(m.loot)) state.res[k] = (state.res[k] || 0) + v;
+                            }
                             scene.remove(m.mesh);
                             state.marches.splice(i, 1);
                             sfx.play('collect');
                             showToast('🎉 Отряд вернулся с добычей!');
                             updateHUD();
                         } else {
-                            m.x += (dx / d) * speed * dt; m.z += (dz / d) * speed * dt; m.mesh.position.set(m.x, 0.55, m.z);
+                            m.x += (dx / d) * speed * dt; m.z += (dz / d) * speed * dt;
+                            m.mesh.position.set(m.x, 0.55, m.z);
                         }
                     }
                 }
