@@ -75,6 +75,44 @@
         .rok-build-card:hover { filter: brightness(1.08); transform: translateY(-2px); }
         .rok-build-card:active { transform: scale(0.96); }
 
+        /* Alpha 0.5: Шестигранное радиальное меню здания */
+        .hex-btn {
+            clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+            transition: transform 0.12s ease, filter 0.12s ease;
+            cursor: pointer;
+        }
+        .hex-btn:hover { transform: scale(1.1); filter: brightness(1.12); }
+        .hex-btn:active { transform: scale(0.94); }
+        .hex-blue { background: linear-gradient(180deg, #38bdf8 0%, #0284c7 65%, #0369a1 100%); }
+        .hex-green { background: linear-gradient(180deg, #86efac 0%, #22c55e 60%, #15803d 100%); }
+        .hex-gold { background: linear-gradient(180deg, #fde047 0%, #f59e0b 65%, #b45309 100%); }
+
+        .rok-banner-blue {
+            background: linear-gradient(90deg, rgba(2,132,199,0.15) 0%, rgba(3,105,161,0.95) 20%, rgba(14,165,233,0.98) 50%, rgba(3,105,161,0.95) 80%, rgba(2,132,199,0.15) 100%);
+            border-top: 1.5px solid #bae6fd;
+            border-bottom: 1.5px solid #bae6fd;
+            box-shadow: 0 4px 18px rgba(2,132,199,0.55);
+        }
+
+        .rok-modal-parchment {
+            background: linear-gradient(180deg, #f3ede2 0%, #dfd5c3 100%);
+            border: 2px solid #fef9ef;
+            box-shadow: 0 18px 48px rgba(0,0,0,0.75);
+        }
+        .rok-modal-blue {
+            background: linear-gradient(180deg, #0c4a6e 0%, #082f49 100%);
+            border: 1.5px solid rgba(125,211,252,0.45);
+            box-shadow: inset 0 0 28px rgba(56,189,248,0.18);
+        }
+        .rok-btn-blue {
+            background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+            border: 1.5px solid #bae6fd;
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(2,132,199,0.45);
+        }
+        .rok-btn-blue:hover { filter: brightness(1.08); }
+        .rok-btn-blue:active { transform: scale(0.96); }
+
         #minimap-canvas {
             border: 1.5px solid rgba(251, 191, 36, 0.55);
             background: rgba(15, 23, 42, 0.9);
@@ -299,6 +337,133 @@
         <button id="bp-upgrade" class="rok-btn-gold w-full py-2.5 rounded-xl font-extrabold text-sm cursor-pointer">⬆️ УЛУЧШИТЬ</button>
     </div>
 
+    <!-- ALPHA 0.5: РАДИАЛЬНОЕ МЕНЮ ЗДАНИЯ НА КАРТЕ (RoK СТИЛЬ) -->
+    <div id="hex-action-menu" class="hidden fixed z-40 pointer-events-none -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+        <div class="rok-banner-blue px-7 py-1.5 text-center text-white mb-16 pointer-events-auto">
+            <div id="hex-b-name" class="font-title text-sm font-extrabold tracking-wide leading-tight">Ферма</div>
+            <div class="text-[11px] font-bold text-sky-100">Уровень <span id="hex-b-lvl">1</span></div>
+        </div>
+        <div class="flex items-end gap-2.5 pointer-events-auto">
+            <button id="hex-btn-info" class="hex-btn hex-blue w-14 h-16 flex flex-col items-center justify-center text-white shadow-lg" title="Информация">
+                <span class="w-7 h-7 rounded-full border-2 border-white flex items-center justify-center font-serif font-extrabold text-base">i</span>
+            </button>
+            <button id="hex-btn-upgrade" class="hex-btn hex-green w-16 h-20 -mb-1 flex flex-col items-center justify-center text-white shadow-xl" title="Улучшить">
+                <span class="text-3xl font-black leading-none drop-shadow">⬆</span>
+            </button>
+            <button id="hex-btn-action" class="hex-btn hex-gold w-14 h-16 flex flex-col items-center justify-center text-white shadow-lg" title="Действие">
+                <span id="hex-action-icon" class="text-2xl drop-shadow">🌽</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ALPHA 0.5: МОДАЛКА ИНФОРМАЦИИ О ЗДАНИИ (ДИОРАМА + СТАТЫ + ЛОР) -->
+    <div id="modal-building-info" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 pointer-events-auto">
+        <div class="rok-modal-parchment rounded-2xl w-full max-w-2xl overflow-hidden text-slate-900">
+            <div class="flex items-center justify-between px-4 py-2.5 border-b border-stone-400/60">
+                <span class="text-amber-800 font-bold text-sm">❖</span>
+                <h2 id="info-modal-title" class="font-title text-base sm:text-lg font-extrabold text-slate-800 tracking-wide">ФЕРМА УРОВЕНЬ 1</h2>
+                <button id="info-modal-close" class="w-8 h-8 rounded-lg bg-stone-300 hover:bg-stone-400 text-slate-800 font-extrabold cursor-pointer">✕</button>
+            </div>
+            <div class="p-3 sm:p-4">
+                <div class="rok-modal-blue rounded-xl p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center text-white">
+                    <div class="sm:col-span-5 flex flex-col items-center justify-center relative">
+                        <canvas id="diorama-info-canvas" width="210" height="185" class="rounded-xl shadow-lg"></canvas>
+                        <button id="btn-open-level-table" class="absolute top-1 right-1 w-6 h-6 rounded-full border border-sky-200/80 bg-sky-900/70 text-sky-100 text-xs font-bold hover:bg-sky-700 cursor-pointer" title="Таблица уровней">i</button>
+                    </div>
+                    <div class="sm:col-span-7 flex flex-col gap-2.5 text-xs sm:text-sm">
+                        <div class="flex items-center justify-between border-b border-sky-400/25 pb-1.5">
+                            <span id="info-prod-label" class="text-sky-100">Производство в час</span>
+                            <span class="font-extrabold"><span id="info-prod-val">0</span> <span id="info-prod-bonus" class="text-emerald-300"></span></span>
+                        </div>
+                        <div class="flex items-center justify-between border-b border-sky-400/25 pb-1.5">
+                            <span id="info-cap-label" class="text-sky-100">Макс. запас</span>
+                            <span class="font-extrabold"><span id="info-cap-val">0</span> <span id="info-cap-bonus" class="text-emerald-300"></span></span>
+                        </div>
+                        <div class="flex items-center justify-between border-b border-sky-400/25 pb-1.5">
+                            <span class="text-sky-100">Мощь</span>
+                            <span id="info-power-val" class="font-extrabold text-amber-300">0</span>
+                        </div>
+                        <p id="info-lore-text" class="text-xs text-sky-100/90 leading-relaxed pt-1"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ALPHA 0.5: ТАБЛИЦА СРАВНЕНИЯ УРОВНЕЙ -->
+    <div id="modal-level-table" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 pointer-events-auto">
+        <div class="rok-modal-parchment rounded-2xl w-full max-w-2xl overflow-hidden text-slate-900">
+            <div class="flex items-center justify-between px-4 py-2.5 border-b border-stone-400/60">
+                <button id="lvl-table-back" class="w-8 h-8 rounded-lg bg-stone-300 hover:bg-stone-400 text-slate-800 font-extrabold cursor-pointer">‹</button>
+                <h2 id="lvl-table-title" class="font-title text-base sm:text-lg font-extrabold text-slate-800">ФЕРМА УРОВЕНЬ 1</h2>
+                <button id="lvl-table-close" class="w-8 h-8 rounded-lg bg-stone-300 hover:bg-stone-400 text-slate-800 font-extrabold cursor-pointer">✕</button>
+            </div>
+            <div class="p-3 sm:p-4">
+                <div class="rok-modal-blue rounded-xl overflow-hidden text-white">
+                    <table class="w-full text-xs sm:text-sm text-center">
+                        <thead class="bg-sky-950/80 text-sky-200 border-b border-sky-400/30">
+                            <tr>
+                                <th class="py-2.5 px-2">Уровень</th>
+                                <th class="py-2.5 px-2">Производство в час</th>
+                                <th class="py-2.5 px-2">Макс. запас</th>
+                                <th class="py-2.5 px-2">Мощь</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lvl-table-body" class="divide-y divide-sky-400/15"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ALPHA 0.5: МОДАЛКА УЛУЧШЕНИЯ ЗДАНИЯ -->
+    <div id="modal-upgrade" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 pointer-events-auto">
+        <div class="rok-modal-parchment rounded-2xl w-full max-w-2xl overflow-hidden text-slate-900">
+            <div class="flex items-center justify-between px-4 py-2.5 border-b border-stone-400/60">
+                <span class="text-amber-800 font-bold text-sm">❖</span>
+                <h2 id="upg-modal-title" class="font-title text-base sm:text-lg font-extrabold text-slate-800">Лесопилка: улучшить до ур. 2</h2>
+                <button id="upg-modal-close" class="w-8 h-8 rounded-lg bg-stone-300 hover:bg-stone-400 text-slate-800 font-extrabold cursor-pointer">✕</button>
+            </div>
+            <div class="p-3 sm:p-4">
+                <div class="rok-modal-blue rounded-xl p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center text-white">
+                    <div class="sm:col-span-5 flex flex-col items-center justify-center">
+                        <canvas id="diorama-upg-canvas" width="210" height="180" class="rounded-xl shadow-lg"></canvas>
+                    </div>
+                    <div class="sm:col-span-7 flex flex-col gap-3">
+                        <div class="text-sm sm:text-base font-extrabold text-white">
+                            Уровень <span id="upg-cur-lvl">1</span> <span class="text-emerald-300 mx-1">➔</span> <span id="upg-next-lvl">2</span>
+                        </div>
+                        <div class="space-y-1.5 text-xs sm:text-sm">
+                            <div class="flex items-center justify-between">
+                                <span class="text-sky-100">Производство в час</span>
+                                <span class="font-bold"><span id="upg-prod-val">0</span> <span id="upg-prod-delta" class="text-emerald-300"></span></span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-sky-100">Макс. запас</span>
+                                <span class="font-bold"><span id="upg-cap-val">0</span> <span id="upg-cap-delta" class="text-emerald-300"></span></span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-sky-100">Мощь</span>
+                                <span class="font-bold"><span id="upg-pwr-val">0</span> <span id="upg-pwr-delta" class="text-emerald-300"></span></span>
+                            </div>
+                        </div>
+                        <div id="upg-cost-pills" class="flex flex-wrap gap-2 pt-1"></div>
+                        <div class="grid grid-cols-2 gap-3 pt-1">
+                            <button id="upg-btn-instant" class="rok-btn-gold py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex flex-col items-center leading-tight cursor-pointer">
+                                <span>Мгновенно</span>
+                                <span class="flex items-center gap-1 text-slate-900">💎 <span id="upg-gem-cost">60</span></span>
+                            </button>
+                            <button id="upg-btn-timed" class="rok-btn-blue py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex flex-col items-center leading-tight cursor-pointer">
+                                <span>Улучшить</span>
+                                <span class="text-sky-100 text-[11px]">⏳ <span id="upg-time-text">4 сек.</span></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ПОПАП ОБЪЕКТА НА КАРТЕ -->
     <div id="world-popup" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-40 rok-glass rounded-2xl p-4 w-[90vw] max-w-xs text-white">
         <div class="flex items-center justify-between mb-2">
@@ -403,6 +568,62 @@
         const texStone = makeProceduralTexture('stone'); texStone.repeat.set(2, 1);
         const texRoof  = makeProceduralTexture('roof');
         const texWood  = makeProceduralTexture('wood');
+
+        /* ALPHA 0.5: РЕЛЬЕФНЫЕ ТЕКСТУРЫ (ЧЕРЕПИЦА, КИРПИЧ, БРУС, ПАШНЯ) */
+        function makeReliefTexture(kind) {
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            if (kind === 'tiles') {
+                ctx.fillStyle = '#9a3412'; ctx.fillRect(0, 0, 256, 256);
+                for (let y = 0; y < 256; y += 20) {
+                    for (let x = 0; x < 256; x += 24) {
+                        const off = (y / 20) % 2 === 0 ? 0 : 12;
+                        ctx.fillStyle = '#c2410c';
+                        ctx.beginPath(); ctx.arc(x + off + 12, y + 10, 11, 0, Math.PI, false); ctx.fill();
+                        ctx.strokeStyle = 'rgba(67,20,7,0.45)'; ctx.lineWidth = 1.5; ctx.stroke();
+                    }
+                }
+            } else if (kind === 'crop') {
+                ctx.fillStyle = '#422006'; ctx.fillRect(0, 0, 256, 256);
+                for (let y = 0; y < 256; y += 18) {
+                    ctx.fillStyle = '#713f12'; ctx.fillRect(0, y, 256, 8);
+                    for (let x = 6; x < 256; x += 16) {
+                        ctx.fillStyle = (x + y) % 32 === 0 ? '#65a30d' : '#4d7c0f';
+                        ctx.fillRect(x, y - 4, 6, 12);
+                    }
+                }
+            } else {
+                ctx.fillStyle = '#78716c'; ctx.fillRect(0, 0, 256, 256);
+                ctx.strokeStyle = 'rgba(28,25,23,0.45)'; ctx.lineWidth = 2;
+                for (let y = 0; y < 256; y += 24) {
+                    ctx.strokeRect(0, y, 256, 24);
+                    for (let x = ((y / 24) % 2) * 32; x < 256; x += 64) {
+                        ctx.strokeRect(x, y, 64, 24);
+                    }
+                }
+            }
+            const t = new THREE.CanvasTexture(c);
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            return t;
+        }
+        const texTiles = makeReliefTexture('tiles');
+        const texCrop  = makeReliefTexture('crop');
+        const texMasonry = makeReliefTexture('masonry');
+
+        const BUILDING_LORE = {
+            townhall: 'Сердце вашего государства. С каждым уровнем Ратуши расширяются границы стен и растёт лимит войск в отряде.',
+            farm: 'Охоте и собирательству наши умные предки предпочли оседлую жизнь, нацеленную на выращивание зерновых культур.',
+            lumber: 'Лесопилка перерабатывает стволы в качественный брус и доски для строительства и укрепления города.',
+            quarry: 'Карьер добывает прочный гранит и известняк для возведения крепостных стен и башен.',
+            goldmine: 'Золотая шахта обеспечивает добычу благородного металла для чеканки монет и исследований.',
+            academy: 'Академия объединяет учёных и инженеров, открывая новые технологии и повышая боевую мощь.',
+            barracks: 'Здесь обучаются бесстрашные пехотинцы, составляющие костяк вашей армии.',
+            archery: 'Стрельбище готовит метких лучников и арбалетчиков для дальнего боя.',
+            stables: 'Стойла тренируют отважных всадников для стремительных рейдов по карте.',
+            siege: 'Осадная мастерская создаёт катапульты и тараны для штурма укреплений.',
+            castle: 'Замок координирует походы и усиливает оборону королевства.'
+        };
 
         /* 3. ДАННЫЕ ЗДАНИЙ (ПО СКРИНШОТАМ ALPHA 0.4) */
         const ERAS = [
@@ -601,10 +822,11 @@
             const group = new THREE.Group();
             group.position.set(x, 0, z);
             let roofMesh = null;
+            const animParts = [];
 
             if (type === 'road' || type === 'royalroad') {
                 const roadMat = new THREE.MeshStandardMaterial({
-                    color: def.color, map: type === 'road' ? texStone : null, roughness: type === 'royalroad' ? 0.35 : 0.9, metalness: type === 'royalroad' ? 0.45 : 0
+                    color: def.color, map: type === 'road' ? texMasonry : null, roughness: type === 'royalroad' ? 0.35 : 0.9, metalness: type === 'royalroad' ? 0.45 : 0
                 });
                 const tile = new THREE.Mesh(new THREE.BoxGeometry(def.w, def.h, def.d), roadMat);
                 tile.position.y = def.h / 2; tile.receiveShadow = true; group.add(tile);
@@ -631,32 +853,75 @@
                         : new THREE.BoxGeometry(0.8, 2.4, 0.7);
                 const obj = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.5 }));
                 obj.position.y = type === 'drum' ? 0.75 : 1.5; obj.castShadow = true; group.add(obj);
+            } else if (type === 'farm') {
+                // Детализированная ферма: пашня, ряды колосьев, деревянный навес и пугало
+                const plot = new THREE.Mesh(new THREE.BoxGeometry(def.w + 0.3, 0.25, def.d + 0.3), new THREE.MeshStandardMaterial({ map: texCrop, roughness: 0.92 }));
+                plot.position.y = 0.125; plot.receiveShadow = true; group.add(plot);
+                for (let ix = -1.1; ix <= 1.1; ix += 0.55) {
+                    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.85, 5), new THREE.MeshStandardMaterial({ color: 0x65a30d }));
+                    stalk.position.set(ix, 0.62, -0.7); stalk.castShadow = true; group.add(stalk);
+                    animParts.push({ mesh: stalk, kind: 'sway', phase: ix * 2 });
+                }
+                const shed = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.35, 1.3), new THREE.MeshStandardMaterial({ map: texWood, color: 0x92400e }));
+                shed.position.set(-0.75, 0.9, 0.65); shed.castShadow = true; group.add(shed);
+                roofMesh = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.95, 4), new THREE.MeshStandardMaterial({ map: texTiles, color: 0xd97706 }));
+                roofMesh.position.set(-0.75, 1.95, 0.65); roofMesh.rotation.y = Math.PI / 4; roofMesh.castShadow = true; group.add(roofMesh);
+            } else if (type === 'lumber') {
+                // Лесопилка: сруб, штабели брёвен и вращающийся пильный/водяной диск
+                const base = new THREE.Mesh(new THREE.BoxGeometry(def.w + 0.3, 0.26, def.d + 0.3), new THREE.MeshStandardMaterial({ map: texMasonry, color: 0x78716c }));
+                base.position.y = 0.13; base.receiveShadow = true; group.add(base);
+                const hut = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.5, 1.8), new THREE.MeshStandardMaterial({ map: texWood, color: 0x9a3412 }));
+                hut.position.set(-0.35, 1.0, -0.2); hut.castShadow = true; group.add(hut);
+                roofMesh = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.28, 2.2), new THREE.MeshStandardMaterial({ map: texTiles, color: 0xb45309 }));
+                roofMesh.position.set(-0.35, 1.85, -0.2); roofMesh.rotation.z = 0.22; roofMesh.castShadow = true; group.add(roofMesh);
+                const log = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 2.1, 8), new THREE.MeshStandardMaterial({ map: texWood, color: 0x78350f }));
+                log.rotation.z = Math.PI / 2; log.position.set(0.35, 0.55, 0.95); log.castShadow = true; group.add(log);
+                const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.1, 6, 10), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+                wheel.position.set(1.55, 0.95, 0); animParts.push({ mesh: wheel, kind: 'spin', phase: 0 }); group.add(wheel);
+            } else if (type === 'quarry') {
+                // Карьер: каменные глыбы и кран-стрела
+                const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.55, 0), new THREE.MeshStandardMaterial({ map: texMasonry, color: 0x64748b, roughness: 0.9 }));
+                rock.position.set(-0.3, 1.15, -0.2); rock.castShadow = true; group.add(rock);
+                const crane = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.6, 0.3), new THREE.MeshStandardMaterial({ map: texWood, color: 0x78350f }));
+                crane.position.set(1.0, 1.3, 0.7); crane.castShadow = true; group.add(crane);
+                roofMesh = crane;
             } else {
-                // Детализированное здание с фундаментом, окнами и черепичной крышей
-                const base = new THREE.Mesh(new THREE.BoxGeometry(def.w + 0.36, 0.28, def.d + 0.36), new THREE.MeshStandardMaterial({ map: texStone, color: 0x78716c }));
+                // Детализированное здание (включая многоярусную пагоду Ратуши) с рельефом и окнами
+                const base = new THREE.Mesh(new THREE.BoxGeometry(def.w + 0.36, 0.28, def.d + 0.36), new THREE.MeshStandardMaterial({ map: texMasonry, color: 0x78716c }));
                 base.position.y = 0.14; base.receiveShadow = true; group.add(base);
 
-                const body = new THREE.Mesh(new THREE.BoxGeometry(def.w, def.h, def.d), new THREE.MeshStandardMaterial({ map: type === 'lumber' || type === 'farm' ? texWood : texStone, color: def.color, roughness: 0.7 }));
+                const body = new THREE.Mesh(new THREE.BoxGeometry(def.w, def.h, def.d), new THREE.MeshStandardMaterial({ map: type === 'lumber' || type === 'farm' ? texWood : texMasonry, color: def.color, roughness: 0.7 }));
                 body.position.y = def.h / 2 + 0.26; body.castShadow = true; body.receiveShadow = true;
                 group.add(body);
 
-                // Светящиеся окна/дверь
-                const door = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.1, 0.12), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
-                door.position.set(0, 0.8, def.d / 2 + 0.04); group.add(door);
+                const winMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+                [-1.0, 1.0].forEach(wx => {
+                    const win = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.14), winMat);
+                    win.position.set(wx, 1.45, def.d / 2 + 0.04); group.add(win);
+                });
+
+                const door = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.15, 0.14), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+                door.position.set(0, 0.82, def.d / 2 + 0.04); group.add(door);
 
                 roofMesh = new THREE.Mesh(
-                    new THREE.ConeGeometry(Math.max(def.w, def.d) * 0.76, type === 'townhall' ? 2.5 : 1.65, 4),
-                    new THREE.MeshStandardMaterial({ map: texRoof, color: def.roof, roughness: 0.62 })
+                    new THREE.ConeGeometry(Math.max(def.w, def.d) * 0.78, type === 'townhall' ? 2.6 : 1.7, 4),
+                    new THREE.MeshStandardMaterial({ map: texTiles, color: def.roof, roughness: 0.62 })
                 );
-                roofMesh.position.y = def.h + 0.26 + (type === 'townhall' ? 1.25 : 0.82);
+                roofMesh.position.y = def.h + 0.26 + (type === 'townhall' ? 1.3 : 0.85);
                 roofMesh.rotation.y = Math.PI / 4; roofMesh.castShadow = true;
                 group.add(roofMesh);
+
+                if (type === 'townhall') {
+                    const tier2 = new THREE.Mesh(new THREE.ConeGeometry(def.w * 0.45, 1.5, 4), new THREE.MeshStandardMaterial({ map: texTiles, color: 0xf59e0b }));
+                    tier2.position.y = def.h + 2.85; tier2.rotation.y = Math.PI / 4; tier2.castShadow = true;
+                    group.add(tier2);
+                }
             }
 
             const bObj = {
                 id: 'b_' + Math.random().toString(36).slice(2, 8),
                 type, x, z, level,
-                mesh: group, roofMesh,
+                mesh: group, roofMesh, animParts,
                 upgrading: false, upgProgress: 0, upgDuration: 4,
                 training: false, trainProgress: 0, trainDuration: 4, trainCount: 0,
                 stored: 0, maxCap: def.cap ? def.cap * level : 0,
@@ -911,29 +1176,174 @@
 
         function openBuildingPopup(b) {
             state.selectedBuilding = b;
-            const def = BUILDING_TYPES[b.type];
-            document.getElementById('bp-name').textContent = def.name;
-            document.getElementById('bp-lvl').textContent = b.level;
-            document.getElementById('bp-desc').textContent = def.desc;
-            const extra = document.getElementById('bp-extra');
-            extra.innerHTML = '';
+            openHexActionMenu(b);
+            sfx.play('click');
+        }
 
-            if (['barracks', 'stables', 'archery', 'siege'].includes(b.type)) {
-                const batch = 10 + (b.level - 1) * 8;
-                const costF = batch * 8;
-                const btn = document.createElement('button');
-                btn.className = 'w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold cursor-pointer mb-1';
-                btn.textContent = b.training ? '⏳ Идёт обучение...' : `🛡️ Обучить +${batch} войнов (🌽 ${costF})`;
-                btn.addEventListener('click', () => {
-                    if (b.training) return;
-                    if (state.res.food < costF) return showToast('⚠️ Недостаточно еды!');
-                    state.res.food -= costF; b.training = true; b.trainProgress = 0; b.trainCount = batch;
-                    document.getElementById('building-popup').classList.add('hidden');
-                    showToast(`🛡️ Обучение ${batch} войнов начато!`);
-                    updateHUD();
-                });
-                extra.appendChild(btn);
+        /* ALPHA 0.5: РАДИАЛЬНОЕ МЕНЮ, ДИОРАМА-ПРЕВЬЮ, ТАБЛИЦА УРОВНЕЙ И УЛУЧШЕНИЕ */
+        let dioramaScene = null, dioramaCamera = null, dioramaRenderer = null, dioramaPivot = null, dioramaTargetCanvas = null;
+
+        function initDioramaRenderer() {
+            if (dioramaRenderer) return;
+            try {
+                dioramaScene = new THREE.Scene();
+                dioramaCamera = new THREE.PerspectiveCamera(36, 210 / 180, 0.5, 80);
+                dioramaCamera.position.set(8.5, 7.2, 8.5);
+                dioramaCamera.lookAt(0, 0.6, 0);
+                dioramaScene.add(new THREE.HemisphereLight(0xfef9c3, 0x3f6212, 1.15));
+                const dl = new THREE.DirectionalLight(0xfffbeb, 1.1);
+                dl.position.set(10, 16, 8);
+                dioramaScene.add(dl);
+                dioramaPivot = new THREE.Group();
+                dioramaScene.add(dioramaPivot);
+                dioramaRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+                dioramaRenderer.setSize(210, 180);
+            } catch (e) {}
+        }
+
+        function renderBuildingDiorama(canvasEl, b) {
+            dioramaTargetCanvas = canvasEl;
+            initDioramaRenderer();
+            if (!dioramaRenderer || !b) return;
+            while (dioramaPivot.children.length > 0) dioramaPivot.remove(dioramaPivot.children[0]);
+            // Островной блок земли в стиле RoK
+            const island = new THREE.Mesh(
+                new THREE.BoxGeometry(5.6, 1.1, 5.6),
+                new THREE.MeshStandardMaterial({ map: texMasonry, color: 0x78350f, roughness: 0.9 })
+            );
+            island.position.y = -0.6;
+            const grassTop = new THREE.Mesh(
+                new THREE.BoxGeometry(5.7, 0.25, 5.7),
+                new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.85 })
+            );
+            grassTop.position.y = 0.02;
+            dioramaPivot.add(island, grassTop);
+
+            const clone = b.mesh.clone();
+            clone.position.set(0, 0.14, 0);
+            clone.scale.set(0.82, 0.82, 0.82);
+            dioramaPivot.add(clone);
+
+            dioramaRenderer.render(dioramaScene, dioramaCamera);
+            const ctx = canvasEl.getContext('2d');
+            ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+            ctx.drawImage(dioramaRenderer.domElement, 0, 0, canvasEl.width, canvasEl.height);
+        }
+
+        function hideHexActionMenu() {
+            document.getElementById('hex-action-menu').classList.add('hidden');
+        }
+
+        function openHexActionMenu(b) {
+            const def = BUILDING_TYPES[b.type];
+            const menu = document.getElementById('hex-action-menu');
+            document.getElementById('hex-b-name').textContent = def.name;
+            document.getElementById('hex-b-lvl').textContent = b.level;
+            const actIcon = document.getElementById('hex-action-icon');
+            if (def.resType) actIcon.textContent = def.icon || '🌾';
+            else if (['barracks', 'stables', 'archery', 'siege'].includes(b.type)) actIcon.textContent = '⚔️';
+            else actIcon.textContent = '🔬';
+            menu.classList.remove('hidden');
+            positionHexActionMenu();
+        }
+
+        function positionHexActionMenu() {
+            const b = state.selectedBuilding;
+            const menu = document.getElementById('hex-action-menu');
+            if (!b || menu.classList.contains('hidden')) return;
+            proj.set(b.x, (BUILDING_TYPES[b.type].h || 2) + 1.4, b.z).project(camera);
+            if (proj.z > 1) return;
+            menu.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
+            menu.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
+        }
+
+        function getBuildingStatsAtLevel(b, lvl) {
+            const def = BUILDING_TYPES[b.type];
+            const prod = def.resType ? Math.round(def.rate * 120 * lvl) : 0;
+            const cap = def.cap ? Math.round(def.cap * 12 * lvl) : 0;
+            const pwr = Math.round(220 * Math.pow(lvl, 1.45));
+            return { prod, cap, pwr };
+        }
+
+        function openBuildingInfoModal(b) {
+            const def = BUILDING_TYPES[b.type];
+            document.getElementById('info-modal-title').textContent = `${def.name.toUpperCase()} УРОВЕНЬ ${b.level}`;
+            const cur = getBuildingStatsAtLevel(b, b.level);
+            const bonusMul = def.resType ? (getEcoBonus() - 1) : 0;
+            document.getElementById('info-prod-label').textContent = def.resType === 'food' ? 'Производство пищи в час' : 'Производство в час';
+            document.getElementById('info-prod-val').textContent = cur.prod.toLocaleString('ru-RU');
+            document.getElementById('info-prod-bonus').textContent = bonusMul > 0 ? `+ ${Math.round(cur.prod * bonusMul).toLocaleString('ru-RU')}` : '';
+            document.getElementById('info-cap-label').textContent = def.resType === 'food' ? 'Макс. запас пищи' : 'Макс. запас';
+            document.getElementById('info-cap-val').textContent = cur.cap.toLocaleString('ru-RU');
+            document.getElementById('info-cap-bonus').textContent = getCapBonus() > 1 ? `+ ${Math.round(cur.cap * (getCapBonus() - 1)).toLocaleString('ru-RU')}` : '';
+            document.getElementById('info-power-val').textContent = cur.pwr.toLocaleString('ru-RU');
+            document.getElementById('info-lore-text').textContent = BUILDING_LORE[b.type] || def.desc;
+            renderBuildingDiorama(document.getElementById('diorama-info-canvas'), b);
+            document.getElementById('modal-building-info').classList.remove('hidden');
+        }
+
+        function openLevelTableModal(b) {
+            const def = BUILDING_TYPES[b.type];
+            document.getElementById('lvl-table-title').textContent = `${def.name.toUpperCase()} УРОВЕНЬ ${b.level}`;
+            const tbody = document.getElementById('lvl-table-body');
+            tbody.innerHTML = '';
+            const start = Math.max(1, b.level - 4);
+            for (let lvl = start; lvl < start + 9; lvl++) {
+                const st = getBuildingStatsAtLevel(b, lvl);
+                const tr = document.createElement('tr');
+                if (lvl === b.level) tr.className = 'bg-emerald-500/35 font-extrabold text-emerald-200';
+                tr.innerHTML = `<td class="py-2 px-2">${lvl}</td><td class="py-2 px-2">${st.prod.toLocaleString('ru-RU')}</td><td class="py-2 px-2">${st.cap.toLocaleString('ru-RU')}</td><td class="py-2 px-2">${st.pwr.toLocaleString('ru-RU')}</td>`;
+                tbody.appendChild(tr);
             }
+            document.getElementById('modal-level-table').classList.remove('hidden');
+        }
+
+        function openUpgradeModal(b) {
+            const def = BUILDING_TYPES[b.type];
+            const nextLvl = b.level + 1;
+            document.getElementById('upg-modal-title').textContent = `${def.name}: улучшить до ур. ${nextLvl}`;
+            document.getElementById('upg-cur-lvl').textContent = b.level;
+            document.getElementById('upg-next-lvl').textContent = nextLvl;
+            const cur = getBuildingStatsAtLevel(b, b.level);
+            const nxt = getBuildingStatsAtLevel(b, nextLvl);
+            document.getElementById('upg-prod-val').textContent = cur.prod.toLocaleString('ru-RU');
+            document.getElementById('upg-prod-delta').textContent = `+ ${(nxt.prod - cur.prod).toLocaleString('ru-RU')}`;
+            document.getElementById('upg-cap-val').textContent = cur.cap.toLocaleString('ru-RU');
+            document.getElementById('upg-cap-delta').textContent = `+ ${(nxt.cap - cur.cap).toLocaleString('ru-RU')}`;
+            document.getElementById('upg-pwr-val').textContent = cur.pwr.toLocaleString('ru-RU');
+            document.getElementById('upg-pwr-delta').textContent = `+ ${(nxt.pwr - cur.pwr).toLocaleString('ru-RU')}`;
+
+            const cost = { food: 120 * b.level, wood: 140 * b.level, stone: 100 * b.level };
+            document.getElementById('upg-cost-pills').innerHTML = `
+                <span class="px-2.5 py-1 rounded-lg bg-slate-900/70 border border-sky-300/30 text-xs font-bold">🌽 ${cost.food}</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-900/70 border border-sky-300/30 text-xs font-bold">🪵 ${cost.wood}</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-900/70 border border-sky-300/30 text-xs font-bold">🪨 ${cost.stone}</span>
+            `;
+            document.getElementById('upg-gem-cost').textContent = 40 + b.level * 20;
+            document.getElementById('upg-time-text').textContent = `${b.upgDuration} сек.`;
+            renderBuildingDiorama(document.getElementById('diorama-upg-canvas'), b);
+            document.getElementById('modal-upgrade').classList.remove('hidden');
+        }
+
+        function triggerUpgrade(b, instant) {
+            if (!b || b.upgrading) return;
+            const cost = { food: 120 * b.level, wood: 140 * b.level, stone: 100 * b.level };
+            const gemCost = 40 + b.level * 20;
+            if (instant) {
+                if (state.res.gems < gemCost) return showToast('⚠️ Недостаточно кристаллов 💎!');
+                state.res.gems -= gemCost;
+                b.level++;
+                const s = 1 + (b.level - 1) * 0.06; b.mesh.scale.set(s, s, s);
+                state.power += 500 * b.level;
+                if (b.type === 'townhall') { state.territoryHalf += 4; rebuildWalls(); }
+                sfx.play('upgrade'); showToast(`⚡ Мгновенно улучшено до ур.${b.level}!`);
+                updateHUD(); return;
+            }
+            if (state.res.food < cost.food || state.res.wood < cost.wood || state.res.stone < cost.stone) return showToast('⚠️ Недостаточно ресурсов!');
+            state.res.food -= cost.food; state.res.wood -= cost.wood; state.res.stone -= cost.stone;
+            b.upgrading = true; b.upgProgress = 0; sfx.play('upgrade');
+            updateHUD();
+        }
 
             if (b.type === 'academy') {
                 RESEARCH_LIST.forEach(r => {
@@ -1129,13 +1539,54 @@
         });
         document.getElementById('bp-close').addEventListener('click', () => document.getElementById('building-popup').classList.add('hidden'));
         document.getElementById('bp-upgrade').addEventListener('click', () => {
-            const b = state.selectedBuilding; if (!b || b.upgrading) return;
-            const cost = { food: 120 * b.level, wood: 140 * b.level, stone: 100 * b.level };
-            if (state.res.food < cost.food || state.res.wood < cost.wood || state.res.stone < cost.stone) return showToast('⚠️ Недостаточно ресурсов!');
-            state.res.food -= cost.food; state.res.wood -= cost.wood; state.res.stone -= cost.stone;
-            b.upgrading = true; b.upgProgress = 0; sfx.play('upgrade');
+            triggerUpgrade(state.selectedBuilding, false);
             document.getElementById('building-popup').classList.add('hidden');
-            updateHUD();
+        });
+
+        // Alpha 0.5: Обработчики радиального меню и модалок
+        document.getElementById('hex-btn-info').addEventListener('click', () => {
+            if (state.selectedBuilding) { hideHexActionMenu(); openBuildingInfoModal(state.selectedBuilding); }
+        });
+        document.getElementById('hex-btn-upgrade').addEventListener('click', () => {
+            if (state.selectedBuilding) { hideHexActionMenu(); openUpgradeModal(state.selectedBuilding); }
+        });
+        document.getElementById('hex-btn-action').addEventListener('click', () => {
+            const b = state.selectedBuilding;
+            if (!b) return;
+            const def = BUILDING_TYPES[b.type];
+            hideHexActionMenu();
+            if (def.resType) {
+                collectBuildingResource(b, window.innerWidth / 2, window.innerHeight / 2);
+            } else if (['barracks', 'stables', 'archery', 'siege'].includes(b.type)) {
+                if (b.training) return showToast('⏳ Идёт обучение!');
+                const batch = 10 + (b.level - 1) * 8;
+                const costF = batch * 8;
+                if (state.res.food < costF) return showToast('⚠️ Недостаточно еды!');
+                state.res.food -= costF; b.training = true; b.trainProgress = 0; b.trainCount = batch;
+                showToast(`🛡️ Обучение ${batch} войнов начато!`); updateHUD();
+            } else {
+                openBuildingInfoModal(b);
+            }
+        });
+        document.getElementById('info-modal-close').addEventListener('click', () => document.getElementById('modal-building-info').classList.add('hidden'));
+        document.getElementById('btn-open-level-table').addEventListener('click', () => {
+            if (!state.selectedBuilding) return;
+            document.getElementById('modal-building-info').classList.add('hidden');
+            openLevelTableModal(state.selectedBuilding);
+        });
+        document.getElementById('lvl-table-back').addEventListener('click', () => {
+            document.getElementById('modal-level-table').classList.add('hidden');
+            if (state.selectedBuilding) openBuildingInfoModal(state.selectedBuilding);
+        });
+        document.getElementById('lvl-table-close').addEventListener('click', () => document.getElementById('modal-level-table').classList.add('hidden'));
+        document.getElementById('upg-modal-close').addEventListener('click', () => document.getElementById('modal-upgrade').classList.add('hidden'));
+        document.getElementById('upg-btn-instant').addEventListener('click', () => {
+            triggerUpgrade(state.selectedBuilding, true);
+            document.getElementById('modal-upgrade').classList.add('hidden');
+        });
+        document.getElementById('upg-btn-timed').addEventListener('click', () => {
+            triggerUpgrade(state.selectedBuilding, false);
+            document.getElementById('modal-upgrade').classList.add('hidden');
         });
         document.getElementById('wp-close').addEventListener('click', () => document.getElementById('world-popup').classList.add('hidden'));
         document.getElementById('wp-action').addEventListener('click', () => {
@@ -1231,9 +1682,16 @@
                     line.computeLineDistances(); marchLinesGroup.add(line);
                 });
                 drawMinimap();
+                positionHexActionMenu();
 
                 state.buildings.forEach(b => {
                     const def = BUILDING_TYPES[b.type];
+                    if (b.animParts && b.animParts.length) {
+                        b.animParts.forEach(p => {
+                            if (p.kind === 'sway') p.mesh.rotation.z = Math.sin(now * 0.003 + p.phase) * 0.14;
+                            else if (p.kind === 'spin') p.mesh.rotation.z += dt * 1.8;
+                        });
+                    }
                     if (def.resType) {
                         const cap = Math.floor(def.cap * b.level * getCapBonus());
                         const rate = def.rate * b.level * getEcoBonus();
