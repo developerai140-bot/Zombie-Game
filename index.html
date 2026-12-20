@@ -235,137 +235,14 @@
             <p class="text-sm text-slate-200 leading-relaxed mb-5">
                 Развивайте государство с улучшенными 3D-моделями и текстурами! Стройте здания из категорий «Экономика», «Военное» и «Декоративное», собирайте ресурсы вручную и исследуйте чистую карту мира без границ альянсов.
             </p>
-            <button id="btn-start" class="rok-btn-gold w-full py-3.5 rounded-xl font-extrabold text-lg tracking-wide cursor-pointer">
-                ⚔️ ИГРАТЬ
-            </button>
-        </div>
-    </div>
-
-    <!-- ВЕРХНИЙ HUD -->
-    <header id="hud-top" class="hidden fixed top-2 left-2 right-2 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <div class="rok-glass rounded-full pl-1.5 pr-3.5 py-1 flex items-center gap-2.5 pointer-events-auto">
-            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-amber-400 to-red-600 border-2 border-amber-200 flex items-center justify-center text-lg shadow">🐉</div>
-            <div class="leading-tight">
-                <div class="flex items-center gap-1.5">
-                    <span class="text-xs text-amber-300 font-bold">⚔️</span>
-                    <span id="hud-power" class="text-sm font-extrabold text-white">1 500</span>
-                </div>
-                <div class="flex items-center gap-2 text-[10px]">
-                    <span id="hud-era" class="text-amber-200 font-semibold">Каменный век</span>
-                    <span class="text-emerald-300 font-bold">Войск: <span id="hud-troops">40</span></span>
-                </div>
-            </div>
-            <div class="hidden sm:flex items-center gap-1 ml-2 pl-2 border-l border-white/20 text-[10px] font-bold text-amber-200">
-                <span id="hud-coords">#4229 X:1075 Y:690</span>
-            </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto text-xs font-bold text-white">
-            <div class="rok-pill rounded-full px-2.5 py-1 flex items-center gap-1"><span>🌽</span><span id="res-food">1.5K</span></div>
-            <div class="rok-pill rounded-full px-2.5 py-1 flex items-center gap-1"><span>🪵</span><span id="res-wood">1.5K</span></div>
-            <div class="rok-pill rounded-full px-2.5 py-1 flex items-center gap-1"><span>🪨</span><span id="res-stone">900</span></div>
-            <div class="rok-pill rounded-full px-2.5 py-1 flex items-center gap-1"><span>🪙</span><span id="res-gold">800</span></div>
-            <div class="rok-pill rounded-full px-2.5 py-1 flex items-center gap-1 border-rose-400/50"><span>💎</span><span id="res-gems" class="text-rose-200">500</span></div>
-            <button id="btn-fullscreen-top" class="rok-glass rounded-full w-8 h-8 flex items-center justify-center text-white text-xs font-bold hover:bg-slate-800 cursor-pointer" title="Полный экран и поворот">⛶</button>
-        </div>
-    </header>
-
-    <!-- ПРАВАЯ ПАНЕЛЬ: ОТРЯДЫ -->
-    <aside id="hud-right" class="hidden fixed right-2 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-2 pointer-events-auto">
-        <div class="rok-glass rounded-2xl p-2 flex flex-col items-center gap-1.5 text-white">
-            <div class="text-[10px] font-bold text-amber-200">Лимит: <span id="hud-squad-limit">25</span></div>
-            <div class="text-[10px] text-slate-300">Походы: <span id="hud-active-marches">0</span>/3</div>
-            <button id="btn-nearest-barb" class="w-full px-2 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-500 border border-rose-300/60 text-[10px] font-bold cursor-pointer">
-                ⚔️ К варвару
-            </button>
-            <button id="btn-nearest-node" class="w-full px-2 py-1.5 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 border border-emerald-300/60 text-[10px] font-bold cursor-pointer">
-                🪵 К ресурсам
-            </button>
-        </div>
-    </aside>
-
-    <!-- МИНИКАРТА (РЕЖИМ КАРТЫ МИРА) -->
-    <div id="minimap-wrap" class="hidden fixed top-14 right-2 z-30 pointer-events-auto">
-        <canvas id="minimap-canvas" width="128" height="92" title="Миникарта"></canvas>
-    </div>
-
-    <!-- ЛЕВАЯ ПАНЕЛЬ «ФИЛЬТР» (КАРТА МИРА — БЕЗ АЛЬЯНСОВ) -->
-    <div id="filter-panel" class="hidden fixed top-16 left-2 z-30 rok-glass rounded-xl p-2.5 w-40 text-white text-[11px] pointer-events-auto">
-        <button id="filter-toggle-btn" class="w-full flex items-center justify-between font-bold text-amber-200 cursor-pointer">
-            <span>🔽 Фильтр</span>
-        </button>
-        <div id="filter-body" class="mt-2 flex flex-col gap-1.5">
-            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="flt-resources" checked class="accent-emerald-400"> Ресурсы</label>
-            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="flt-barbs" checked class="accent-emerald-400"> Крепость варваров</label>
-            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="flt-labels" checked class="accent-emerald-400"> Метки</label>
-        </div>
-    </div>
-
-    <!-- НИЖНИЙ ЛЕВЫЙ БЛОК -->
-    <div id="hud-bottom-left" class="hidden fixed bottom-3 left-3 z-30 flex items-end gap-2 pointer-events-auto">
-        <button id="btn-home" class="rok-circle-btn w-12 h-12 rounded-full flex items-center justify-center text-xl text-white cursor-pointer" title="Карта мира / Крепость">🗺️</button>
-        <button id="btn-build-menu" class="rok-circle-btn rok-circle-amber w-12 h-12 rounded-full flex items-center justify-center text-xl text-white cursor-pointer" title="Строить здания">🔨</button>
-        <div class="rok-glass rounded-xl p-1 flex flex-col gap-1">
-            <button id="btn-zoom-in" class="w-8 h-8 rounded-lg bg-slate-700/80 hover:bg-slate-600 text-white font-extrabold text-lg flex items-center justify-center cursor-pointer" title="Приблизить">+</button>
-            <button id="btn-zoom-out" class="w-8 h-8 rounded-lg bg-slate-700/80 hover:bg-slate-600 text-white font-extrabold text-lg flex items-center justify-center cursor-pointer" title="Отдалить">−</button>
-        </div>
-    </div>
-
-    <!-- СЕНСОРНЫЙ D-PAD (ДЛЯ МОБИЛЬНЫХ) -->
-    <div id="touch-dpad" class="hidden sm:hidden fixed bottom-20 right-3 z-30 grid grid-cols-3 gap-1 pointer-events-auto">
-        <div></div>
-        <button data-dir="up" class="dpad-btn w-9 h-9 rounded-lg rok-glass text-white font-bold flex items-center justify-center active:scale-90">▲</button>
-        <div></div>
-        <button data-dir="left" class="dpad-btn w-9 h-9 rounded-lg rok-glass text-white font-bold flex items-center justify-center active:scale-90">◀</button>
-        <button data-dir="down" class="dpad-btn w-9 h-9 rounded-lg rok-glass text-white font-bold flex items-center justify-center active:scale-90">▼</button>
-        <button data-dir="right" class="dpad-btn w-9 h-9 rounded-lg rok-glass text-white font-bold flex items-center justify-center active:scale-90">▶</button>
-    </div>
-
-    <!-- НИЖНЯЯ НАВИГАЦИОННАЯ ПАНЕЛЬ -->
-    <nav id="rok-bottom-nav" class="hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-30 rok-glass rounded-full px-3 py-1.5 hidden sm:flex items-center gap-2 text-[10px] font-bold text-slate-100 pointer-events-auto">
-        <button class="nav-stub px-2 py-1 rounded-full hover:bg-white/10 cursor-pointer">⚔️ Кампания</button>
-        <button class="nav-stub px-2 py-1 rounded-full hover:bg-white/10 cursor-pointer">🎒 Предметы</button>
-        <button class="nav-stub px-2 py-1 rounded-full hover:bg-white/10 cursor-pointer">🪖 Командир</button>
-        <button class="nav-stub px-2 py-1 rounded-full hover:bg-white/10 cursor-pointer">✉️ Почта</button>
-    </nav>
-
-    <!-- НИЖНИЙ ПРАВЫЙ БЛОК -->
-    <div id="hud-bottom-right" class="hidden fixed bottom-3 right-3 z-30 flex items-center gap-2 pointer-events-auto">
-        <button id="btn-era-up" class="rok-glass rounded-full px-3 py-2 text-xs font-bold text-amber-200 hover:bg-slate-800 cursor-pointer" title="Следующая эпоха">🚀 Эпоха</button>
-        <button id="btn-fullscreen" class="rok-glass rounded-full w-10 h-10 flex items-center justify-center text-white text-sm font-bold hover:bg-slate-800 cursor-pointer" title="Полный экран">⛶</button>
-    </div>
-
-    <!-- НОВОЕ МЕНЮ СТРОИТЕЛЬСТВА (В ТОЧНОМ СТИЛЕ RISE OF KINGDOMS) -->
-    <div id="build-drawer" class="hidden fixed inset-x-0 bottom-0 z-50 flex items-end pointer-events-auto">
-        <div class="w-full flex items-end bg-slate-950/85 backdrop-blur-md border-t-2 border-amber-400/60 p-2 sm:p-3 gap-2 sm:gap-3 shadow-2xl">
-            <!-- Левая колонна с горящим факелом и 3 категориями -->
-            <div class="flex flex-col items-center shrink-0 w-20 sm:w-24 bg-gradient-to-b from-stone-200 via-stone-300 to-stone-400 rounded-xl p-1.5 border-2 border-stone-100 shadow-lg relative">
-                <div class="torch-flame -mt-9 mb-1"></div>
-                <button data-cat="economy" class="bcat-btn w-full py-2 rounded-lg text-[9px] sm:text-[10px] font-extrabold text-amber-800 bg-amber-100/90 border border-amber-500 flex flex-col items-center gap-0.5 cursor-pointer mb-1">
-                    <span class="text-base">🏛️</span>ЭКОНОМИКА
+            <div id="fs-status-badge" class="hidden mb-3 px-3 py-1.5 rounded-xl text-xs font-bold border"></div>
+            <div class="flex flex-col gap-2.5">
+                <button id="btn-pre-fullscreen" class="rok-btn-blue w-full py-3 rounded-xl font-extrabold text-base tracking-wide cursor-pointer flex items-center justify-center gap-2">
+                    <span>⛶ ПОЛНЫЙ ЭКРАН</span>
                 </button>
-                <button data-cat="military" class="bcat-btn w-full py-2 rounded-lg text-[9px] sm:text-[10px] font-extrabold text-stone-700 hover:bg-stone-100/70 flex flex-col items-center gap-0.5 cursor-pointer mb-1">
-                    <span class="text-base">🛡️</span>ВОЕННОЕ
+                <button id="btn-start" class="rok-btn-gold w-full py-3.5 rounded-xl font-extrabold text-lg tracking-wide cursor-pointer">
+                    ⚔️ ИГРАТЬ
                 </button>
-                <button data-cat="decorative" class="bcat-btn w-full py-2 rounded-lg text-[9px] sm:text-[10px] font-extrabold text-stone-700 hover:bg-stone-100/70 flex flex-col items-center gap-0.5 cursor-pointer">
-                    <span class="text-base">🏺</span>ДЕКОРАТИВНОЕ
-                </button>
-            </div>
-
-            <!-- Подвкладки для ДЕКОРАТИВНОГО -->
-            <div id="deco-subtabs" class="hidden flex-col gap-1 shrink-0 w-20 bg-stone-200/95 rounded-xl p-1.5 border border-stone-100 text-[9px] font-extrabold text-stone-700">
-                <button data-sub="basic" class="dsub-btn py-1.5 px-1 rounded-lg bg-amber-200 text-amber-900 border border-amber-500 cursor-pointer">🧱 БАЗОВЫЕ</button>
-                <button data-sub="plants" class="dsub-btn py-1.5 px-1 rounded-lg hover:bg-white/70 cursor-pointer">🌳 РАСТЕНИЯ</button>
-                <button data-sub="other" class="dsub-btn py-1.5 px-1 rounded-lg hover:bg-white/70 cursor-pointer">🗿 ПРОЧИЕ</button>
-            </div>
-
-            <!-- Горизонтальная лента карточек зданий -->
-            <div class="flex-1 min-w-0 flex flex-col gap-1.5">
-                <div class="flex items-center justify-between px-1">
-                    <span id="build-drawer-title" class="font-title text-sm font-bold text-amber-300">ЭКОНОМИКА</span>
-                    <button id="build-drawer-close" class="w-7 h-7 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold cursor-pointer">✕</button>
-                </div>
-                <div id="build-cards-scroll" class="flex gap-2.5 overflow-x-auto pb-2 pt-1"></div>
             </div>
         </div>
     </div>
@@ -1626,17 +1503,57 @@
         }
 
         function enterFullscreenAndLandscape() {
+            const badge = document.getElementById('fs-status-badge');
+            const setStatus = (ok, text) => {
+                if (!badge) return;
+                badge.classList.remove('hidden', 'bg-emerald-900/70', 'border-emerald-400/60', 'text-emerald-200', 'bg-amber-900/70', 'border-amber-400/60', 'text-amber-200');
+                badge.classList.add(...(ok
+                    ? ['bg-emerald-900/70', 'border-emerald-400/60', 'text-emerald-200']
+                    : ['bg-amber-900/70', 'border-amber-400/60', 'text-amber-200']));
+                badge.textContent = text;
+            };
             try {
                 const el = document.documentElement;
                 const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
                 if (req && !document.fullscreenElement && !document.webkitFullscreenElement) {
                     const p = req.call(el, { navigationUI: 'hide' });
                     if (p && p.then) {
-                        p.then(() => { lockLandscape(); syncViewport(); }).catch(() => { lockLandscape(); syncViewport(); });
+                        p.then(() => {
+                            lockLandscape();
+                            syncViewport();
+                            setStatus(true, '✅ Полный экран включён');
+                        }).catch(() => {
+                            lockLandscape();
+                            syncViewport();
+                            setStatus(false, '⚠️ Браузер заблокировал fullscreen. Откройте index.html в Chrome.');
+                        });
                     } else {
                         lockLandscape();
                         syncViewport();
+                        setStatus(true, '✅ Полный экран включён');
                     }
+                } else {
+                    lockLandscape();
+                    syncViewport();
+                    if (document.fullscreenElement || document.webkitFullscreenElement) {
+                        setStatus(true, '✅ Полный экран включён');
+                    }
+                }
+            } catch (e) {
+                lockLandscape();
+                syncViewport();
+                setStatus(false, '⚠️ Fullscreen недоступен во встроенном окне. Откройте файл в Chrome.');
+            }
+        }
+
+        const btnPreFs = document.getElementById('btn-pre-fullscreen');
+        if (btnPreFs) {
+            btnPreFs.addEventListener('click', () => {
+                sfx.init();
+                sfx.play('click');
+                enterFullscreenAndLandscape();
+            });
+        }
                 } else {
                     lockLandscape();
                     syncViewport();
